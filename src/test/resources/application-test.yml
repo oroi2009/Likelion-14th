@@ -14,3 +14,19 @@ jwt:
   issuer: likelion14th-test
   access:
     expiration: 1800000
+
+# Dummy OAuth credentials; tests never call the live provider.
+---
+spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          kakao:
+            client-id: test-client
+            client-secret: test-secret
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false

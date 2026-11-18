@@ -7,6 +7,8 @@ import lombok.Getter;
 @Getter
 @AllArgsConstructor
 public enum ErrorResponseCode implements BaseResponseCode {
+    INVALID_LOGIN_CODE("AUTH_401_1", UNAUTHORIZED, "로그인 코드가 유효하지 않거나 만료되었습니다. 다시 로그인해주세요."),
+    EVENT_NOT_FOUND("EVENT_404_1", NOT_FOUND, "행사를 찾을 수 없습니다."),
     BAD_REQUEST_ERROR("GLOBAL_400_1", BAD_REQUEST, "잘못된 요청입니다."),
     INVALID_HTTP_MESSAGE_BODY("GLOBAL_400_2", BAD_REQUEST, "HTTP 요청 바디의 형식이 잘못되었습니다."),
     INVALID_HTTP_MESSAGE_PARAMETER("GLOBAL_400_3", BAD_REQUEST, "HTTP 요청 파라미터 형식이 잘못되었습니다."),

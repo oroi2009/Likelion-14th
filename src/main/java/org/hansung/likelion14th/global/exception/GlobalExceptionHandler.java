@@ -100,6 +100,16 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(errorResponse.getHttpStatus()).body(errorResponse);
     }
 
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse<?>> handleAccessDenied(org.springframework.security.access.AccessDeniedException e) {
+        return ResponseEntity.status(403).body(ErrorResponse.from(ErrorResponseCode.ACCESS_DENIED_REQUEST));
+    }
+
+    @ExceptionHandler(org.springframework.web.method.annotation.HandlerMethodValidationException.class)
+    public ResponseEntity<ErrorResponse<?>> handleMethodValidation(org.springframework.web.method.annotation.HandlerMethodValidationException e) {
+        return ResponseEntity.badRequest().body(ErrorResponse.from(ErrorResponseCode.INVALID_HTTP_MESSAGE_PARAMETER));
+    }
+
     // 나머지 예외 처리
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse<?>> handleException(Exception e) {
