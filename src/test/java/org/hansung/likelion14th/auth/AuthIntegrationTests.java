@@ -11,10 +11,8 @@ import java.time.ZoneOffset;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.crypto.SecretKey;
-import org.hansung.likelion14th.domain.event.entity.Event;
-import org.hansung.likelion14th.domain.event.repository.EventRepository;
 import org.hansung.likelion14th.domain.member.entity.*;
-import org.hansung.likelion14th.domain.member.repository.EventMemberRepository;
+import org.hansung.likelion14th.domain.member.repository.MemberRepository;
 import org.hansung.likelion14th.domain.user.entity.User;
 import org.hansung.likelion14th.domain.user.repository.UserRepository;
 import org.hansung.likelion14th.domain.user.service.KakaoAccountService;
@@ -52,13 +50,11 @@ class AuthIntegrationTests {
     private static volatile boolean failUserInfo;
     @Autowired MockMvc mvc;
     @Autowired UserRepository users;
-    @Autowired EventRepository events;
-    @Autowired EventMemberRepository members;
+    @Autowired MemberRepository members;
     @Autowired KakaoAccountService accounts;
     @Autowired JwtTokenProvider tokens;
     @Autowired JwtTokenUtil tokenUtil;
     @Autowired SecretKey key;
-    private Event event;
 
     @DynamicPropertySource
     static void endpoints(DynamicPropertyRegistry registry) {
@@ -68,18 +64,15 @@ class AuthIntegrationTests {
     }
     @BeforeEach
     void prepare() {
-        members.deleteAll(); events.deleteAll(); users.deleteAll(); failUserInfo = false;
-        LocalDateTime now = LocalDateTime.of(2026, 12, 18, 18, 0);
-        event = events.saveAndFlush(Event.create("멋사의 밤", now, null, 0, null,
-                now.minusDays(1), now.plusDays(1), now.minusDays(1), now.plusDays(1),
-                now.minusDays(1), now.plusDays(1), now.minusDays(1), now.plusDays(1)));
+        members.deleteAll(); users.deleteAll(); failUserInfo = false;
+
     }
     @AfterAll static void stopProvider() { KAKAO.stop(0); }
 
     @DisplayName("카카오 로그인 후 JWT로 API에 접근하며 임시 세션만으로는 접근할 수 없다")
     @Test
     void fullKakaoFlowIssuesJwtAndDoesNotAuthenticateBySession() throws Exception {
-        // given: prepare()에서 행사와 모의 카카오 서버를 준비한다.
+        // given: prepare()에서 모의 카카오 서버를 준비한다.
 
         // when
         MvcResult callback = login();
@@ -123,13 +116,13 @@ class AuthIntegrationTests {
         assertThat(users.count()).isEqualTo(1);
     }
 
-    @DisplayName("기존 행사 프로필의 OB·14기 역할을 영문 코드로 반환한다")
+    @DisplayName("기존 프로필의 OB·14기 역할을 영문 코드로 반환한다")
     @ParameterizedTest
     @EnumSource(value = MemberRole.class, names = {"OB", "MEMBER"})
     void returnsEnglishRoleForFrontendRouting(MemberRole role) throws Exception {
-        // given: prepare()에서 행사와 모의 카카오 서버를 준비한다.
+        // given: prepare()에서 모의 카카오 서버를 준비한다.
         User user = users.findById(accounts.findOrCreate("123456")).orElseThrow();
-        members.saveAndFlush(EventMember.create(event, user, "테스트", role == MemberRole.OB ? 13 : 14,
+        members.saveAndFlush(Member.create(user, "테스트", role == MemberRole.OB ? 13 : 14,
                 role, role == MemberRole.OB ? null : Part.BACKEND));
 
         // when
@@ -144,7 +137,7 @@ class AuthIntegrationTests {
     @DisplayName("로그인 세션이 없거나 state가 다르면 카카오 토큰 요청 전에 차단한다")
     @Test
     void rejectsMissingAndMismatchedStateWithoutCallingTokenEndpoint() throws Exception {
-        // given: prepare()에서 행사와 모의 카카오 서버를 준비한다.
+        // given: prepare()에서 모의 카카오 서버를 준비한다.
         int before = tokenRequests.get();
         // when
         var missingSessionResponse = mvc.perform(get("/login/oauth2/code/kakao").param("code", "test").param("state", "missing"));
@@ -166,7 +159,7 @@ class AuthIntegrationTests {
     @DisplayName("카카오 사용자 조회 실패 시 계정을 생성하지 않고 실패 화면으로 이동한다")
     @Test
     void providerFailureRedirectsWithoutCreatingAccount() throws Exception {
-        // given: prepare()에서 행사와 모의 카카오 서버를 준비한다.
+        // given: prepare()에서 모의 카카오 서버를 준비한다.
         failUserInfo = true;
 
         // when
@@ -180,7 +173,7 @@ class AuthIntegrationTests {
     @DisplayName("인증 실패는 공통 401로, 권한 부족은 공통 403으로 응답한다")
     @Test
     void jwtFilterHandlesMissingMalformedExpiredAndDeletedAccounts() throws Exception {
-        // given: prepare()에서 행사와 모의 카카오 서버를 준비한다.
+        // given: prepare()에서 모의 카카오 서버를 준비한다.
         // when
         var missingTokenResponse = mvc.perform(get(profilePath()));
 
@@ -217,7 +210,7 @@ class AuthIntegrationTests {
     @DisplayName("잘못된 코드 교환 입력과 허용되지 않은 Origin을 거절한다")
     @Test
     void validatesExchangeBodyAndCors() throws Exception {
-        // given: prepare()에서 행사와 모의 카카오 서버를 준비한다.
+        // given: prepare()에서 모의 카카오 서버를 준비한다.
         // when
         var invalidBodyResponse = mvc.perform(post("/api/auth/exchange").contentType("application/json").content("{}"));
 
@@ -237,28 +230,10 @@ class AuthIntegrationTests {
         rejectedOriginResponse.andExpect(status().isForbidden());
     }
 
-    @DisplayName("유효하지 않은 행사 ID는 400으로, 존재하지 않는 행사는 404로 응답한다")
-    @Test
-    void rejectsInvalidEventWithoutLeakingOtherProfiles() throws Exception {
-        // given: prepare()에서 행사와 모의 카카오 서버를 준비한다.
-        User user = users.saveAndFlush(User.create("54321"));
-        String token = tokens.createAccessToken(user.getId());
-        // when
-        var invalidEventResponse = mvc.perform(get("/api/events/0/members/me").header("Authorization", "Bearer " + token));
-
-        // then
-        invalidEventResponse.andExpect(status().isBadRequest());
-        // when
-        var missingEventResponse = mvc.perform(get("/api/events/9223372036854775807/members/me").header("Authorization", "Bearer " + token));
-
-        // then
-        missingEventResponse.andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("EVENT_404_1"));
-    }
-
     @DisplayName("동시 최초 로그인에서도 계정은 하나만 생성되고 같은 ID를 반환한다")
     @Test
     void concurrentFirstLoginsResolveSameUser() throws Exception {
-        // given: prepare()에서 행사와 모의 카카오 서버를 준비한다.
+        // given: prepare()에서 모의 카카오 서버를 준비한다.
         try (var pool = Executors.newFixedThreadPool(2)) {
             var start = new CountDownLatch(1);
             Callable<Long> task = () -> { start.await(); return accounts.findOrCreate("888888"); };
@@ -276,7 +251,7 @@ class AuthIntegrationTests {
         }
     }
 
-    private String profilePath() { return "/api/events/" + event.getId() + "/members/me"; }
+    private String profilePath() { return "/api/members/me"; }
     private MvcResult login() throws Exception {
         MvcResult start = mvc.perform(get("/oauth2/authorization/kakao")).andExpect(status().is3xxRedirection()).andReturn();
         String state = query(start.getResponse().getRedirectedUrl(), "state");
@@ -286,7 +261,7 @@ class AuthIntegrationTests {
     }
     private org.springframework.test.web.servlet.ResultActions exchange(MockHttpSession session, String code) throws Exception {
         return mvc.perform(post("/api/auth/exchange").session(session).contentType("application/json")
-                .content("{\"code\":\"" + code + "\",\"eventId\":" + event.getId() + "}"));
+                .content("{\"code\":\"" + code + "\"}"));
     }
     private static String query(String uri, String key) {
         return org.springframework.web.util.UriUtils.decode(

@@ -11,9 +11,11 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Base64;
 
-/** 브라우저의 임시 로그인 세션에 바인딩된 60초 일회용 코드. 단일 서버 기준. */
+/** 브라우저의 임시 로그인 세션에 바인딩된 5분 일회용 코드. 단일 서버 기준. */
 @Component
 public class LoginCodeStore {
+    private static final int CODE_TTL_SECONDS = 300;
+    private static final int SESSION_TIMEOUT_SECONDS = 600;
     private static final String KEY = LoginCodeStore.class.getName();
     private final SecureRandom random = new SecureRandom();
     private final Clock clock;
@@ -22,8 +24,8 @@ public class LoginCodeStore {
         byte[] bytes = new byte[32]; random.nextBytes(bytes);
         String code = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         synchronized (session) {
-            session.setMaxInactiveInterval(180);
-            session.setAttribute(KEY, new Entry(code, userId, clock.instant().plusSeconds(60)));
+            session.setMaxInactiveInterval(SESSION_TIMEOUT_SECONDS);
+            session.setAttribute(KEY, new Entry(code, userId, clock.instant().plusSeconds(CODE_TTL_SECONDS)));
         }
         return code;
     }

@@ -7,7 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.hansung.likelion14th.domain.auth.dto.request.ExchangeRequest;
 import org.hansung.likelion14th.domain.auth.dto.response.LoginResponse;
 import org.hansung.likelion14th.domain.member.dto.response.ProfileResponse;
-import org.hansung.likelion14th.domain.member.service.EventMemberService;
+import org.hansung.likelion14th.domain.member.service.MemberService;
 import org.hansung.likelion14th.domain.user.repository.UserRepository;
 import org.hansung.likelion14th.global.jwt.JwtTokenProvider;
 import org.hansung.likelion14th.global.jwt.exception.TokenInvalidException;
@@ -25,7 +25,7 @@ public class AuthController {
     private final LoginCodeStore codes;
     private final JwtTokenProvider tokens;
     private final UserRepository users;
-    private final EventMemberService profiles;
+    private final MemberService profiles;
 
     @PostMapping("/exchange")
     public SuccessResponse<LoginResponse> exchange(@Valid @RequestBody ExchangeRequest body,
@@ -33,8 +33,8 @@ public class AuthController {
         response.setHeader("Cache-Control", "no-store");
         Long userId = codes.consume(request.getSession(false), body.code());
         if (!users.existsById(userId)) throw new TokenInvalidException();
-        ProfileResponse profile = profiles.get(body.eventId(), userId);
+        ProfileResponse profile = profiles.get(userId);
         String accessToken = tokens.createAccessToken(userId);
-        return SuccessResponse.ok(LoginResponse.of(accessToken, userId, body.eventId(), profile));
+        return SuccessResponse.ok(LoginResponse.of(accessToken, userId, profile));
     }
 }

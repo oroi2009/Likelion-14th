@@ -1,12 +1,11 @@
 package org.hansung.likelion14th.domain.member.service;
 
 import lombok.RequiredArgsConstructor;
-import org.hansung.likelion14th.domain.event.repository.EventRepository;
 import org.hansung.likelion14th.domain.member.dto.request.CreateProfileRequest;
 import org.hansung.likelion14th.domain.member.dto.response.ProfileResponse;
-import org.hansung.likelion14th.domain.member.entity.EventMember;
+import org.hansung.likelion14th.domain.member.entity.Member;
 import org.hansung.likelion14th.domain.member.entity.MemberRole;
-import org.hansung.likelion14th.domain.member.repository.EventMemberRepository;
+import org.hansung.likelion14th.domain.member.repository.MemberRepository;
 import org.hansung.likelion14th.domain.user.repository.UserRepository;
 import org.hansung.likelion14th.global.exception.BaseException;
 import org.hansung.likelion14th.global.response.code.ErrorResponseCode;
@@ -19,25 +18,21 @@ import java.util.Locale;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
-public class EventMemberService {
-    private final EventRepository events;
-    private final EventMemberRepository members;
+public class MemberService {
+    private final MemberRepository members;
     private final UserRepository users;
 
-    public ProfileResponse get(Long eventId, Long userId) {
-        if (!events.existsById(eventId)) throw new BaseException(ErrorResponseCode.EVENT_NOT_FOUND);
-        return members.findByEventIdAndUserId(eventId, userId)
+    public ProfileResponse get(Long userId) {
+        return members.findByUserId(userId)
                 .map(ProfileResponse::from)
                 .orElseGet(ProfileResponse::incomplete);
     }
 
     @Transactional
-    public ProfileResponse create(Long eventId, Long userId, CreateProfileRequest request) {
-        var event = events.findById(eventId)
-                .orElseThrow(() -> new BaseException(ErrorResponseCode.EVENT_NOT_FOUND));
+    public ProfileResponse create(Long userId, CreateProfileRequest request) {
         var user = users.findById(userId)
                 .orElseThrow(() -> new BaseException(ErrorResponseCode.UNAUTHORIZED_REQUEST));
-        if (members.existsByEventIdAndUserId(eventId, userId)) {
+        if (members.existsByUserId(userId)) {
             throw new BaseException(ErrorResponseCode.PROFILE_ALREADY_EXISTS);
         }
         boolean ob = request.role() == MemberRole.OB;
@@ -45,7 +40,7 @@ public class EventMemberService {
             throw new BaseException(ErrorResponseCode.INVALID_PROFILE_PART);
         }
         // 행사 내 자기신고 역할이다. 운영 도구의 관리자 권한으로 자동 승격하지 않는다.
-        var member = EventMember.create(event, user, request.displayName(), ob ? null : 14,
+        var member = Member.create(user, request.displayName(), ob ? null : 14,
                 request.role(), request.part());
         try {
             return ProfileResponse.from(members.saveAndFlush(member));
@@ -63,7 +58,7 @@ public class EventMemberService {
         for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
             if (cause instanceof ConstraintViolationException violation) {
                 String name = violation.getConstraintName();
-                return name != null && name.toLowerCase(Locale.ROOT).contains("uk_member_event_user");
+                return name != null && name.toLowerCase(Locale.ROOT).contains("uk_member_user");
             }
         }
         return false;

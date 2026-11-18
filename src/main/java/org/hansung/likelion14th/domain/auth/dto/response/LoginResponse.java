@@ -6,17 +6,15 @@ public record LoginResponse(
         String accessToken,
         String tokenType,
         Long userId,
-        Long eventId,
         boolean profileCompleted,
         Long memberId,
         String role
 ) {
-    public static LoginResponse of(String accessToken, Long userId, Long eventId, ProfileResponse profile) {
+    public static LoginResponse of(String accessToken, Long userId, ProfileResponse profile) {
         return new LoginResponse(
                 accessToken,
                 "Bearer",
                 userId,
-                eventId,
                 profile.profileCompleted(),
                 profile.memberId(),
                 profile.role()

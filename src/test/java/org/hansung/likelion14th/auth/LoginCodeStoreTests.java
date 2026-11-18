@@ -30,13 +30,30 @@ class LoginCodeStoreTests {
         assertThat(userId).isEqualTo(1L);
         assertThat(reusedCode).isInstanceOf(BaseException.class);
     }
-    @DisplayName("로그인 코드는 발급 후 60초가 되면 만료된다")
+    @DisplayName("로그인 코드는 5분 직전까지 교환할 수 있고 세션이 먼저 만료되지 않는다")
     @Test
-    void expiresAtSixtySeconds() {
+    void acceptsCodeBeforeFiveMinutes() {
         // given
         var session = new MockHttpSession();
         String code = codes.issue(session, 1L);
-        var later = new LoginCodeStore(Clock.fixed(now.plusSeconds(60), ZoneOffset.UTC));
+        int sessionTimeout = session.getMaxInactiveInterval();
+        var later = new LoginCodeStore(Clock.fixed(now.plusSeconds(299), ZoneOffset.UTC));
+
+        // when
+        Long userId = later.consume(session, code);
+
+        // then
+        assertThat(userId).isEqualTo(1L);
+        assertThat(sessionTimeout).isGreaterThan(300);
+    }
+
+    @DisplayName("로그인 코드는 발급 후 5분이 되면 만료된다")
+    @Test
+    void expiresAtFiveMinutes() {
+        // given
+        var session = new MockHttpSession();
+        String code = codes.issue(session, 1L);
+        var later = new LoginCodeStore(Clock.fixed(now.plusSeconds(300), ZoneOffset.UTC));
 
         // when
         Throwable error = catchThrowable(() -> later.consume(session, code));

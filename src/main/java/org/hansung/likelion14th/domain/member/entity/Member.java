@@ -8,25 +8,20 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hansung.likelion14th.global.entity.BaseEntity;
 import org.hansung.likelion14th.domain.common.DomainChecks;
-import org.hansung.likelion14th.domain.event.entity.Event;
 import java.util.Objects;
 
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-@Table(name = "event_members", uniqueConstraints = {
-    @UniqueConstraint(name = "uk_member_event_user", columnNames = {"event_id", "user_id"}),
-    @UniqueConstraint(name = "uk_member_event_id", columnNames = {"event_id", "id"})
+@Table(name = "members", uniqueConstraints = {
+    @UniqueConstraint(name = "uk_member_user", columnNames = {"user_id"})
 }, check = @CheckConstraint(constraint = "(cohort is null or cohort > 0) and ((role = 'OB' and part is null) or (role <> 'OB' and cohort is not null and cohort = 14 and part is not null))"))
-public class EventMember extends BaseEntity {
+public class Member extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "event_id", nullable = false, updatable = false)
-    private Event event;
-
+    // 계정당 한 프로필은 명시적으로 이름을 지정한 uk_member_user 제약으로 보장한다.
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false, updatable = false)
     private User user;
@@ -47,14 +42,13 @@ public class EventMember extends BaseEntity {
     @Column(name = "part", nullable = true, length = 16)
     private Part part;
 
-    public static EventMember create(Event event, User user,
+    public static Member create(User user,
                                      String displayName, Integer cohort, MemberRole role, Part part) {
         Objects.requireNonNull(role);
         if (cohort != null && cohort <= 0) throw new IllegalArgumentException("기수는 양수여야 합니다.");
         if (role == MemberRole.OB ? part != null : !Integer.valueOf(14).equals(cohort) || part == null)
             throw new IllegalArgumentException("OB는 파트 없이, 14기는 기수 14와 파트를 지정해야 합니다.");
-        EventMember member = new EventMember();
-        member.event = Objects.requireNonNull(event);
+        Member member = new Member();
         member.user = Objects.requireNonNull(user);
         member.displayName = DomainChecks.text(displayName, 50, "displayName");
         member.cohort = cohort;

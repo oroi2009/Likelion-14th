@@ -1,10 +1,8 @@
 package org.hansung.likelion14th.member;
 
-import org.hansung.likelion14th.domain.event.entity.Event;
-import org.hansung.likelion14th.domain.event.repository.EventRepository;
 import org.hansung.likelion14th.domain.member.entity.MemberRole;
 import org.hansung.likelion14th.domain.member.entity.Part;
-import org.hansung.likelion14th.domain.member.repository.EventMemberRepository;
+import org.hansung.likelion14th.domain.member.repository.MemberRepository;
 import org.hansung.likelion14th.domain.user.entity.User;
 import org.hansung.likelion14th.domain.user.repository.UserRepository;
 import org.hansung.likelion14th.global.jwt.JwtTokenProvider;
@@ -31,24 +29,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:member-profile;DB_CLOSE_DELAY=-1")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-class EventMemberIntegrationTests {
+class MemberIntegrationTests {
     @Autowired MockMvc mvc;
     @Autowired UserRepository users;
-    @Autowired EventRepository events;
-    @Autowired EventMemberRepository members;
+    @Autowired MemberRepository members;
     @Autowired JwtTokenProvider tokens;
     private User user;
-    private Event event;
     private String token;
 
     @BeforeEach
     void prepare() {
         members.deleteAll();
-        events.deleteAll();
         users.deleteAll();
         user = users.saveAndFlush(User.create("123456"));
         token = tokens.createAccessToken(user.getId());
-        event = createEvent();
     }
 
     @DisplayName("모든 역할로 프로필을 만들 수 있고 생성 후 조회에 반영된다")
@@ -61,10 +55,10 @@ class EventMemberIntegrationTests {
                 + (ob ? "}" : ",\"part\":\"BACKEND\"}");
 
         // when
-        var response = mvc.perform(post(path(event)).header("Authorization", "Bearer " + token)
+        var response = mvc.perform(post(path()).header("Authorization", "Bearer " + token)
                 .contentType("application/json").content(body));
-        var member = members.findByEventIdAndUserId(event.getId(), user.getId()).orElseThrow();
-        var profile = mvc.perform(get(path(event)).header("Authorization", "Bearer " + token));
+        var member = members.findByUserId(user.getId()).orElseThrow();
+        var profile = mvc.perform(get(path()).header("Authorization", "Bearer " + token));
 
         // then
         response.andExpect(status().isCreated()).andExpect(jsonPath("$.httpStatus").value(201))
@@ -76,20 +70,20 @@ class EventMemberIntegrationTests {
         profile.andExpect(status().isOk()).andExpect(jsonPath("$.data.role").value(role.name()));
     }
 
-    @DisplayName("동일 행사의 재제출은 409이며 최초 프로필을 덮어쓰지 않는다")
+    @DisplayName("동일 계정의 재제출은 409이며 최초 프로필을 덮어쓰지 않는다")
     @Test
     void duplicateDoesNotOverwriteProfile() throws Exception {
         // given
-        mvc.perform(post(path(event)).header("Authorization", "Bearer " + token)
+        mvc.perform(post(path()).header("Authorization", "Bearer " + token)
                 .contentType("application/json").content(memberBody())).andExpect(status().isCreated());
 
         // when
-        var response = mvc.perform(post(path(event)).header("Authorization", "Bearer " + token)
+        var response = mvc.perform(post(path()).header("Authorization", "Bearer " + token)
                 .contentType("application/json").content("{\"displayName\":\"변경\",\"role\":\"OB\"}"));
 
         // then
         response.andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("MEMBER_409_1"));
-        var member = members.findByEventIdAndUserId(event.getId(), user.getId()).orElseThrow();
+        var member = members.findByUserId(user.getId()).orElseThrow();
         assertThat(member.getDisplayName()).isEqualTo("동료");
         assertThat(member.getRole()).isEqualTo(MemberRole.MEMBER);
         assertThat(members.count()).isEqualTo(1);
@@ -103,7 +97,7 @@ class EventMemberIntegrationTests {
         try (var pool = Executors.newFixedThreadPool(2)) {
             Callable<Integer> submit = () -> {
                 start.await();
-                return mvc.perform(post(path(event)).header("Authorization", "Bearer " + token)
+                return mvc.perform(post(path()).header("Authorization", "Bearer " + token)
                         .contentType("application/json").content(memberBody()))
                         .andReturn().getResponse().getStatus();
             };
@@ -132,10 +126,10 @@ class EventMemberIntegrationTests {
             "{\"displayName\":\"동료\",\"role\":\"OB\",\"part\":\"BACKEND\"}"
     })
     void rejectsInvalidInput(String body) throws Exception {
-        // given: prepare()에서 로그인 계정과 행사를 준비한다.
+        // given: prepare()에서 로그인 계정을 준비한다.
 
         // when
-        var response = mvc.perform(post(path(event)).header("Authorization", "Bearer " + token)
+        var response = mvc.perform(post(path()).header("Authorization", "Bearer " + token)
                 .contentType("application/json").content(body));
 
         // then
@@ -151,9 +145,9 @@ class EventMemberIntegrationTests {
         String suffix = "\",\"role\":\"OB\"}";
 
         // when
-        var rejected = mvc.perform(post(path(event)).header("Authorization", "Bearer " + token)
+        var rejected = mvc.perform(post(path()).header("Authorization", "Bearer " + token)
                 .contentType("application/json").content(prefix + "가".repeat(51) + suffix));
-        var accepted = mvc.perform(post(path(event)).header("Authorization", "Bearer " + token)
+        var accepted = mvc.perform(post(path()).header("Authorization", "Bearer " + token)
                 .contentType("application/json").content(prefix + "가".repeat(50) + suffix));
 
         // then
@@ -162,55 +156,38 @@ class EventMemberIntegrationTests {
         assertThat(members.count()).isEqualTo(1);
     }
 
-    @DisplayName("미인증 요청과 잘못된 행사 ID는 프로필을 생성하지 않는다")
+    @DisplayName("미인증 요청은 프로필을 생성하지 않는다")
     @Test
-    void requiresAuthenticationAndValidEvent() throws Exception {
+    void requiresAuthentication() throws Exception {
         // given
         String body = memberBody();
 
         // when
-        var anonymous = mvc.perform(post(path(event)).contentType("application/json").content(body));
-        var invalidId = mvc.perform(post("/api/events/0/members/me").header("Authorization", "Bearer " + token)
-                .contentType("application/json").content(body));
-        var missingEvent = mvc.perform(post("/api/events/9223372036854775807/members/me")
-                .header("Authorization", "Bearer " + token).contentType("application/json").content(body));
-
+        var anonymous = mvc.perform(post(path()).contentType("application/json").content(body));
         // then
         anonymous.andExpect(status().isUnauthorized());
-        invalidId.andExpect(status().isBadRequest());
-        missingEvent.andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("EVENT_404_1"));
         assertThat(members.count()).isZero();
     }
 
-    @DisplayName("동일 계정은 행사별로 프로필을 생성하고 다른 계정의 프로필로 조회되지 않는다")
+    @DisplayName("내 프로필은 다른 계정의 프로필로 조회되지 않는다")
     @Test
-    void scopesProfilesToEventAndAuthenticatedUser() throws Exception {
+    void scopesProfileToAuthenticatedUser() throws Exception {
         // given
-        Event otherEvent = createEvent();
         User otherUser = users.saveAndFlush(User.create("654321"));
         String otherToken = tokens.createAccessToken(otherUser.getId());
 
         // when
-        var first = mvc.perform(post(path(event)).header("Authorization", "Bearer " + token)
+        var first = mvc.perform(post(path()).header("Authorization", "Bearer " + token)
                 .contentType("application/json").content(memberBody()));
-        var second = mvc.perform(post(path(otherEvent)).header("Authorization", "Bearer " + token)
-                .contentType("application/json").content(memberBody()));
-        var otherProfile = mvc.perform(get(path(event)).header("Authorization", "Bearer " + otherToken));
+        var otherProfile = mvc.perform(get(path()).header("Authorization", "Bearer " + otherToken));
 
         // then
         first.andExpect(status().isCreated());
-        second.andExpect(status().isCreated());
         otherProfile.andExpect(status().isOk()).andExpect(jsonPath("$.data.profileCompleted").value(false));
-        assertThat(members.count()).isEqualTo(2);
-        assertThat(members.existsByEventIdAndUserId(event.getId(), otherUser.getId())).isFalse();
+        assertThat(members.count()).isEqualTo(1);
+        assertThat(members.existsByUserId(otherUser.getId())).isFalse();
     }
 
-    private String path(Event value) { return "/api/events/" + value.getId() + "/members/me"; }
+    private String path() { return "/api/members/me"; }
     private String memberBody() { return "{\"displayName\":\"동료\",\"role\":\"MEMBER\",\"part\":\"BACKEND\"}"; }
-    private Event createEvent() {
-        LocalDateTime now = LocalDateTime.of(2026, 12, 18, 18, 0);
-        return events.saveAndFlush(Event.create("멋사의 밤", now, null, 0, null,
-                now.minusDays(1), now.plusDays(1), now.minusDays(1), now.plusDays(1),
-                now.minusDays(1), now.plusDays(1), now.minusDays(1), now.plusDays(1)));
-    }
 }
