@@ -3,7 +3,6 @@ package org.hansung.likelion14th.domain;
 import jakarta.persistence.EntityManager;
 import org.hansung.likelion14th.domain.attendance.entity.*;
 import org.hansung.likelion14th.domain.award.entity.*;
-import org.hansung.likelion14th.domain.event.entity.Event;
 import org.hansung.likelion14th.domain.member.entity.*;
 import org.hansung.likelion14th.domain.project.entity.*;
 import org.hansung.likelion14th.domain.rollingpaper.entity.RollingMessage;
@@ -44,21 +43,25 @@ class DomainPersistenceTests {
             registry.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
         }
     }
+    @org.junit.jupiter.api.BeforeEach
+    void clearData() {
+        // 단일 회차에서는 정렬 순서가 전역 UNIQUE이므로 테스트 데이터를 격리한다.
+        for (String table : java.util.List.of("ballot_answers", "ballots", "project_votes", "project_images",
+                "rolling_messages", "ob_responses", "award_candidates", "award_categories", "projects", "members", "users")) {
+            jdbc.update("delete from " + table);
+        }
+    }
+
     private void tx(Runnable action) {
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> action.run());
     }
     private <T> T save(T value) { em.persist(value); em.flush(); return value; }
-    private Event event() {
-        return save(Event.create("멋사의 밤", NOW, "한성대", 15000, null,
-                NOW.minusHours(1), NOW.plusHours(1), NOW, NOW.plusDays(1),
-                NOW.minusDays(7), NOW.minusDays(1), NOW, NOW.plusHours(1)));
-    }
-    private EventMember member(Event event, MemberRole role) {
-        return save(EventMember.create(event, save(User.create(UUID.randomUUID().toString())), "동료",
+    private Member member(MemberRole role) {
+        return save(Member.create(save(User.create(UUID.randomUUID().toString())), "동료",
                 role == MemberRole.OB ? null : 14, role, role == MemberRole.OB ? null : Part.BACKEND));
     }
-    private AwardCategory category(Event event, int order) {
-        return save(AwardCategory.create(event, "부문 " + order, "설명", order));
+    private AwardCategory category(int order) {
+        return save(AwardCategory.create("부문 " + order, "설명", order));
     }
 
     // 모든 엔티티가 감사 필드를 상속하고 저장 시 한국 시간으로 기록된다
@@ -81,20 +84,19 @@ class DomainPersistenceTests {
         });
     }
 
-    // 같은 행사와 계정으로 프로필을 중복 저장할 수 없다
+    // 같은 계정으로 프로필을 중복 저장할 수 없다
     @Test
-    @DisplayName("같은 행사와 계정으로 프로필을 중복 저장할 수 없다")
-    void profileIsUniquePerEventAndUser() {
+    @DisplayName("같은 계정으로 프로필을 중복 저장할 수 없다")
+    void profileIsUniquePerUser() {
         tx(() -> {
             // given
-            Event event = event();
             User user = save(User.create(UUID.randomUUID().toString()));
-            save(EventMember.create(event, user, "동료", 14, MemberRole.MEMBER, Part.BACKEND));
+            save(Member.create(user, "동료", 14, MemberRole.MEMBER, Part.BACKEND));
 
             // when
             var error1 = catchThrowable(() -> jdbc.update(
-                    "insert into event_members (event_id, user_id, display_name, cohort, role, part) values (?, ?, ?, ?, ?, ?)",
-                    event.getId(), user.getId(), "동료", 14, "MEMBER", "BACKEND"));
+                    "insert into members (user_id, display_name, cohort, role, part) values (?, ?, ?, ?, ?)",
+                    user.getId(), "동료", 14, "MEMBER", "BACKEND"));
 
             // then
             assertThat(error1)
@@ -102,37 +104,15 @@ class DomainPersistenceTests {
         });
     }
 
-    // 같은 계정도 행사가 다르면 각각 프로필을 가질 수 있다
+    // 계정 없는 후보에게 투표하고 답변의 후보·부문·투표지를 다시 조회한다
     @Test
-    @DisplayName("같은 계정도 행사가 다르면 각각 프로필을 가질 수 있다")
-    void sameAccountCanHaveProfilesInDifferentEvents() {
-        tx(() -> {
-            // given
-            User user = save(User.create(UUID.randomUUID().toString()));
-
-            // when
-            EventMember first = save(EventMember.create(event(), user, "동료", 14, MemberRole.MEMBER, Part.BACKEND));
-            EventMember second = save(EventMember.create(event(), user, "동료", null, MemberRole.OB, null));
-
-            // then
-            assertThat(first.getId()).isNotEqualTo(second.getId());
-            assertThat(jdbc.queryForObject("select role from event_members where id = ?", String.class, first.getId()))
-                    .isEqualTo("MEMBER");
-            assertThat(jdbc.queryForObject("select part from event_members where id = ?", String.class, first.getId()))
-                    .isEqualTo("BACKEND");
-        });
-    }
-
-    // 계정 없는 후보에게 투표하고 답변의 후보·부문·행사를 다시 조회한다
-    @Test
-    @DisplayName("계정 없는 후보에게 투표하고 답변의 후보·부문·행사를 다시 조회한다")
+    @DisplayName("계정 없는 후보에게 투표하고 답변의 후보·부문·투표지를 다시 조회한다")
     void candidateDoesNotNeedAccountAndAnswersReloadRelations() {
         tx(() -> {
             // given
-            Event event = event();
-            AwardCandidate candidate = save(AwardCandidate.create(event, "천성진", Part.BACKEND));
-            Ballot ballot = save(Ballot.create(member(event, MemberRole.MEMBER), NOW));
-            AwardCategory category = category(event, 0);
+            AwardCandidate candidate = save(AwardCandidate.create("천성진", Part.BACKEND));
+            Ballot ballot = save(Ballot.create(member(MemberRole.MEMBER), NOW));
+            AwardCategory category = category(0);
 
             // when
             BallotAnswer answer = save(BallotAnswer.create(ballot, category, candidate));
@@ -142,53 +122,7 @@ class DomainPersistenceTests {
             // then
             assertThat(loaded.getCandidate().getName()).isEqualTo("천성진");
             assertThat(loaded.getCategory().getTitle()).isEqualTo("부문 0");
-            assertThat(loaded.getBallot().getEvent().getId()).isEqualTo(event.getId());
-        });
-    }
-
-    // 직접 SQL을 실행해도 다른 행사의 후보에게 투표할 수 없다
-    @Test
-    @DisplayName("직접 SQL을 실행해도 다른 행사의 후보에게 투표할 수 없다")
-    void databaseRejectsCrossEventCandidateEvenWhenFactoryIsBypassed() {
-        tx(() -> {
-            // given
-            Event first = event();
-            Event second = event();
-            Ballot ballot = save(Ballot.create(member(first, MemberRole.MEMBER), NOW));
-            AwardCategory category = category(first, 0);
-            AwardCandidate candidate = save(AwardCandidate.create(second, "다른 행사", Part.BACKEND));
-
-            // when
-            var error2 = catchThrowable(() -> jdbc.update(
-                    "insert into ballot_answers (event_id, ballot_id, category_id, candidate_id) values (?, ?, ?, ?)",
-                    first.getId(), ballot.getId(), category.getId(), candidate.getId()));
-
-            // then
-            assertThat(error2)
-                    .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
-        });
-    }
-
-    // 투표지와 다른 행사의 시상 부문을 연결할 수 없다
-    @Test
-    @DisplayName("투표지와 다른 행사의 시상 부문을 연결할 수 없다")
-    void databaseRejectsCrossEventCategoryAndBallot() {
-        tx(() -> {
-            // given
-            Event first = event();
-            Event second = event();
-            Ballot ballot = save(Ballot.create(member(first, MemberRole.MEMBER), NOW));
-            AwardCandidate candidate = save(AwardCandidate.create(first, "동료", Part.BACKEND));
-            AwardCategory otherCategory = category(second, 0);
-
-            // when
-            var error3 = catchThrowable(() -> jdbc.update(
-                    "insert into ballot_answers (event_id, ballot_id, category_id, candidate_id) values (?, ?, ?, ?)",
-                    first.getId(), ballot.getId(), otherCategory.getId(), candidate.getId()));
-
-            // then
-            assertThat(error3)
-                    .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+            assertThat(loaded.getBallot().getId()).isEqualTo(ballot.getId());
         });
     }
 
@@ -198,40 +132,18 @@ class DomainPersistenceTests {
     void answerCategoryCannotBeRepeatedWithinBallot() {
         tx(() -> {
             // given
-            Event event = event();
-            Ballot ballot = save(Ballot.create(member(event, MemberRole.MEMBER), NOW));
-            AwardCategory category = category(event, 0);
-            AwardCandidate candidate = save(AwardCandidate.create(event, "동료", Part.BACKEND));
+            Ballot ballot = save(Ballot.create(member(MemberRole.MEMBER), NOW));
+            AwardCategory category = category(0);
+            AwardCandidate candidate = save(AwardCandidate.create("동료", Part.BACKEND));
             save(BallotAnswer.create(ballot, category, candidate));
 
             // when
             var error4 = catchThrowable(() -> jdbc.update(
-                    "insert into ballot_answers (event_id, ballot_id, category_id, candidate_id) values (?, ?, ?, ?)",
-                    event.getId(), ballot.getId(), category.getId(), candidate.getId()));
+                    "insert into ballot_answers (ballot_id, category_id, candidate_id) values (?, ?, ?)",
+                    ballot.getId(), category.getId(), candidate.getId()));
 
             // then
             assertThat(error4)
-                    .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
-        });
-    }
-
-    // 다른 행사의 회원에게 롤링페이퍼를 저장할 수 없다
-    @Test
-    @DisplayName("다른 행사의 회원에게 롤링페이퍼를 저장할 수 없다")
-    void databaseRejectsCrossEventMessageRecipient() {
-        tx(() -> {
-            // given
-            Event event = event();
-            EventMember sender = member(event, MemberRole.MEMBER);
-            EventMember recipient = member(event(), MemberRole.MEMBER);
-
-            // when
-            var error5 = catchThrowable(() -> jdbc.update(
-                    "insert into rolling_messages (event_id, sender_member_id, recipient_member_id, body, is_anonymous, request_id) values (?, ?, ?, ?, ?, ?)",
-                    event.getId(), sender.getId(), recipient.getId(), "고마워", true, UUID.randomUUID().toString()));
-
-            // then
-            assertThat(error5)
                     .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         });
     }
@@ -242,9 +154,8 @@ class DomainPersistenceTests {
     void messageRequiresPersistedProfileAndValidBody() {
         tx(() -> {
             // given
-            Event event = event();
-            EventMember sender = member(event, MemberRole.MEMBER);
-            EventMember unsaved = EventMember.create(event, save(User.create(UUID.randomUUID().toString())),
+            Member sender = member(MemberRole.MEMBER);
+            Member unsaved = Member.create(save(User.create(UUID.randomUUID().toString())),
                     "미완료", 14, MemberRole.MEMBER, Part.PLAN);
 
             // when
@@ -276,9 +187,8 @@ class DomainPersistenceTests {
     void messageRequestIsUniqueAndRelationsReload() {
         tx(() -> {
             // given
-            Event event = event();
-            EventMember sender = member(event, MemberRole.MEMBER);
-            EventMember recipient = member(event, MemberRole.MEMBER);
+            Member sender = member(MemberRole.MEMBER);
+            Member recipient = member(MemberRole.MEMBER);
             UUID request = UUID.randomUUID();
 
             // when
@@ -293,8 +203,8 @@ class DomainPersistenceTests {
 
             // when
             var error9 = catchThrowable(() -> jdbc.update(
-                    "insert into rolling_messages (event_id, sender_member_id, recipient_member_id, body, is_anonymous, request_id) values (?, ?, ?, ?, ?, ?)",
-                    event.getId(), sender.getId(), recipient.getId(), "고마워", true, request.toString()));
+                    "insert into rolling_messages (sender_member_id, recipient_member_id, body, is_anonymous, request_id) values (?, ?, ?, ?, ?)",
+                    sender.getId(), recipient.getId(), "고마워", true, request.toString()));
 
             // then
             assertThat(error9)
@@ -308,7 +218,7 @@ class DomainPersistenceTests {
     void attendancePreservesSnapshotAndValidatesConditionalFields() {
         tx(() -> {
             // given
-            EventMember ob = member(event(), MemberRole.OB);
+            Member ob = member(MemberRole.OB);
 
             // when
             ObResponse response = save(ObResponse.create(ob, "제출 당시 이름", 12, Attendance.ABSENT, false, null, NOW));
@@ -335,8 +245,8 @@ class DomainPersistenceTests {
 
             // when
             var error12 = catchThrowable(() -> jdbc.update(
-                    "insert into ob_responses (event_id, member_id, name, cohort, attendance, is_late, submitted_at) values (?, ?, ?, ?, ?, ?, ?)",
-                    ob.getEvent().getId(), ob.getId(), "중복", 12, "ABSENT", false, NOW));
+                    "insert into ob_responses (member_id, name, cohort, attendance, is_late, submitted_at) values (?, ?, ?, ?, ?, ?)",
+                    ob.getId(), "중복", 12, "ABSENT", false, NOW));
 
             // then
             assertThat(error12)
@@ -350,13 +260,12 @@ class DomainPersistenceTests {
     void databaseRejectsInvalidProfileAndMissingForeignKeys() {
         tx(() -> {
             // given
-            Event event = event();
             User user = save(User.create(UUID.randomUUID().toString()));
 
             // when
             var error13 = catchThrowable(() -> jdbc.update(
-                    "insert into event_members (event_id, user_id, display_name, cohort, role, part) values (?, ?, ?, ?, ?, ?)",
-                    event.getId(), user.getId(), "동료", 14, "MEMBER", null));
+                    "insert into members (user_id, display_name, cohort, role, part) values (?, ?, ?, ?, ?)",
+                    user.getId(), "동료", 14, "MEMBER", null));
 
             // then
             assertThat(error13)
@@ -364,8 +273,8 @@ class DomainPersistenceTests {
 
             // when
             var error14 = catchThrowable(() -> jdbc.update(
-                    "insert into event_members (event_id, user_id, display_name, cohort, role, part) values (?, ?, ?, ?, ?, ?)",
-                    event.getId(), Long.MAX_VALUE, "동료", 14, "MEMBER", "BACKEND"));
+                    "insert into members (user_id, display_name, cohort, role, part) values (?, ?, ?, ?, ?)",
+                    Long.MAX_VALUE, "동료", 14, "MEMBER", "BACKEND"));
 
             // then
             assertThat(error14)
@@ -379,13 +288,12 @@ class DomainPersistenceTests {
     void databaseRejectsDeletionOfReferencedMember() {
         tx(() -> {
             // given
-            Event event = event();
-            EventMember sender = member(event, MemberRole.MEMBER);
-            EventMember recipient = member(event, MemberRole.MEMBER);
+            Member sender = member(MemberRole.MEMBER);
+            Member recipient = member(MemberRole.MEMBER);
             save(RollingMessage.create(sender, recipient, "고마워", UUID.randomUUID()));
 
             // when
-            var error15 = catchThrowable(() -> jdbc.update("delete from event_members where id = ?", recipient.getId()));
+            var error15 = catchThrowable(() -> jdbc.update("delete from members where id = ?", recipient.getId()));
 
             // then
             assertThat(error15)
@@ -399,7 +307,7 @@ class DomainPersistenceTests {
     void projectImageOrderIsUniqueAndImageLoadsProject() {
         tx(() -> {
             // given
-            Project project = save(Project.create(event(), "작품", "소개", "설명", 0));
+            Project project = save(Project.create("작품", "소개", "설명", 0));
 
             // when
             ProjectImage image = save(ProjectImage.create(project, "https://example.com/image.png", "소개 이미지", 0));
@@ -425,8 +333,7 @@ class DomainPersistenceTests {
     void ballotIsUniquePerMemberAndCanReloadVoter() {
         tx(() -> {
             // given
-            Event event = event();
-            EventMember voter = member(event, MemberRole.MEMBER);
+            Member voter = member(MemberRole.MEMBER);
 
             // when
             Ballot ballot = save(Ballot.create(voter, NOW));
@@ -437,31 +344,11 @@ class DomainPersistenceTests {
 
             // when
             var error17 = catchThrowable(() -> jdbc.update(
-                    "insert into ballots (event_id, voter_member_id, submitted_at) values (?, ?, ?)",
-                    event.getId(), voter.getId(), NOW));
+                    "insert into ballots (voter_member_id, submitted_at) values (?, ?)",
+                    voter.getId(), NOW));
 
             // then
             assertThat(error17)
-                    .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
-        });
-    }
-
-    // 다른 행사의 회원을 투표자로 연결할 수 없다
-    @Test
-    @DisplayName("다른 행사의 회원을 투표자로 연결할 수 없다")
-    void databaseRejectsCrossEventVoter() {
-        tx(() -> {
-            // given
-            Event first = event();
-            EventMember otherVoter = member(event(), MemberRole.MEMBER);
-
-            // when
-            var error18 = catchThrowable(() -> jdbc.update(
-                    "insert into ballots (event_id, voter_member_id, submitted_at) values (?, ?, ?)",
-                    first.getId(), otherVoter.getId(), NOW));
-
-            // then
-            assertThat(error18)
                     .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         });
     }
@@ -472,9 +359,8 @@ class DomainPersistenceTests {
     void projectVoteIsUniqueAndBothRelationsReload() {
         tx(() -> {
             // given
-            Event event = event();
-            EventMember voter = member(event, MemberRole.OB);
-            Project project = save(Project.create(event, "작품", "소개", "설명", 0));
+            Member voter = member(MemberRole.OB);
+            Project project = save(Project.create("작품", "소개", "설명", 0));
 
             // when
             ProjectVote vote = save(ProjectVote.create(voter, project, NOW));
@@ -487,8 +373,8 @@ class DomainPersistenceTests {
 
             // when
             var error19 = catchThrowable(() -> jdbc.update(
-                    "insert into project_votes (event_id, voter_member_id, project_id, submitted_at) values (?, ?, ?, ?)",
-                    event.getId(), voter.getId(), project.getId(), NOW));
+                    "insert into project_votes (voter_member_id, project_id, submitted_at) values (?, ?, ?)",
+                    voter.getId(), project.getId(), NOW));
 
             // then
             assertThat(error19)
@@ -496,24 +382,39 @@ class DomainPersistenceTests {
         });
     }
 
-    // 다른 행사의 프로젝트에 투표할 수 없다
     @Test
-    @DisplayName("다른 행사의 프로젝트에 투표할 수 없다")
-    void databaseRejectsCrossEventProject() {
+    @DisplayName("행사 구분 없이도 답변의 후보·부문·투표지 FK와 정렬 순서 제약을 유지한다")
+    void singleCeremonyPreservesForeignKeysAndOrdering() {
         tx(() -> {
             // given
-            Event event = event();
-            EventMember voter = member(event, MemberRole.OB);
-            Project other = save(Project.create(event(), "다른 작품", "소개", "설명", 0));
+            var ballot = save(Ballot.create(member(MemberRole.MEMBER), NOW));
+            var category = category(0);
+            var candidate = save(AwardCandidate.create("후보", Part.BACKEND));
+            var project = save(Project.create("작품", "소개", "설명", 0));
 
             // when
-            var error20 = catchThrowable(() -> jdbc.update(
-                    "insert into project_votes (event_id, voter_member_id, project_id, submitted_at) values (?, ?, ?, ?)",
-                    event.getId(), voter.getId(), other.getId(), NOW));
+            var missingCandidate = catchThrowable(() -> jdbc.update(
+                    "insert into ballot_answers (ballot_id, category_id, candidate_id) values (?, ?, ?)",
+                    ballot.getId(), category.getId(), Long.MAX_VALUE));
+            var missingCategory = catchThrowable(() -> jdbc.update(
+                    "insert into ballot_answers (ballot_id, category_id, candidate_id) values (?, ?, ?)",
+                    ballot.getId(), Long.MAX_VALUE, candidate.getId()));
+            var missingBallot = catchThrowable(() -> jdbc.update(
+                    "insert into ballot_answers (ballot_id, category_id, candidate_id) values (?, ?, ?)",
+                    Long.MAX_VALUE, category.getId(), candidate.getId()));
+            var duplicateCategoryOrder = catchThrowable(() -> jdbc.update(
+                    "insert into award_categories (title, description, sort_order) values (?, ?, ?)",
+                    "다른 부문", "설명", category.getSortOrder()));
+            var duplicateProjectOrder = catchThrowable(() -> jdbc.update(
+                    "insert into projects (name, tagline, description, sort_order) values (?, ?, ?, ?)",
+                    "다른 작품", "소개", "설명", project.getSortOrder()));
 
             // then
-            assertThat(error20)
-                    .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+            for (Throwable error : java.util.List.of(missingCandidate, missingCategory, missingBallot,
+                    duplicateCategoryOrder, duplicateProjectOrder)) {
+                assertThat(error).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+            }
+            assertThat(em.getMetamodel().getEntities()).noneMatch(type -> type.getName().equals("Event"));
         });
     }
 
@@ -531,14 +432,13 @@ class DomainPersistenceTests {
     void databaseEnforcesAnonymousMessageAndNonBlankBody() {
         tx(() -> {
             // given
-            Event event = event();
-            EventMember sender = member(event, MemberRole.MEMBER);
-            EventMember recipient = member(event, MemberRole.MEMBER);
+            Member sender = member(MemberRole.MEMBER);
+            Member recipient = member(MemberRole.MEMBER);
 
             // when
             var error21 = catchThrowable(() -> jdbc.update(
-                    "insert into rolling_messages (event_id, sender_member_id, recipient_member_id, body, is_anonymous, request_id) values (?, ?, ?, ?, ?, ?)",
-                    event.getId(), sender.getId(), recipient.getId(), "고마워", false, UUID.randomUUID().toString()));
+                    "insert into rolling_messages (sender_member_id, recipient_member_id, body, is_anonymous, request_id) values (?, ?, ?, ?, ?)",
+                    sender.getId(), recipient.getId(), "고마워", false, UUID.randomUUID().toString()));
 
             // then
             assertThat(error21)
@@ -546,8 +446,8 @@ class DomainPersistenceTests {
 
             // when
             var error22 = catchThrowable(() -> jdbc.update(
-                    "insert into rolling_messages (event_id, sender_member_id, recipient_member_id, body, is_anonymous, request_id) values (?, ?, ?, ?, ?, ?)",
-                    event.getId(), sender.getId(), recipient.getId(), "   ", true, UUID.randomUUID().toString()));
+                    "insert into rolling_messages (sender_member_id, recipient_member_id, body, is_anonymous, request_id) values (?, ?, ?, ?, ?)",
+                    sender.getId(), recipient.getId(), "   ", true, UUID.randomUUID().toString()));
 
             // then
             assertThat(error22)
@@ -555,56 +455,23 @@ class DomainPersistenceTests {
         });
     }
 
-    // DB에서 음수 참가비와 시작·종료가 같은 투표 기간을 거절한다
+    // DB에서 불참자의 늦참 표시를 거절한다
     @Test
-    @DisplayName("DB에서 음수 참가비와 시작·종료가 같은 투표 기간을 거절한다")
-    void databaseEnforcesEventPeriodAndNonNegativeFee() {
+    @DisplayName("DB에서 불참자의 늦참 표시를 거절한다")
+    void databaseEnforcesAttendanceConditionsAndMembership() {
         tx(() -> {
             // given
-            Event event = event();
-
-            // when
-            var error23 = catchThrowable(() -> jdbc.update("update events set fee_amount = -1 where id = ?", event.getId()));
-
-            // then
-            assertThat(error23)
-                    .satisfies(DomainPersistenceTests::assertCheckViolation);
-
-            // when
-            var error24 = catchThrowable(() -> jdbc.update("update events set vote_closes_at = vote_opens_at where id = ?", event.getId()));
-
-            // then
-            assertThat(error24)
-                    .satisfies(DomainPersistenceTests::assertCheckViolation);
-        });
-    }
-
-    // DB에서 불참자의 늦참 표시와 다른 행사에 대한 참석 응답을 거절한다
-    @Test
-    @DisplayName("DB에서 불참자의 늦참 표시와 다른 행사에 대한 참석 응답을 거절한다")
-    void databaseEnforcesAttendanceConditionsAndEventMembership() {
-        tx(() -> {
-            // given
-            Event event = event();
-            EventMember ob = member(event, MemberRole.OB);
+            Member ob = member(MemberRole.OB);
 
             // when
             var error25 = catchThrowable(() -> jdbc.update(
-                    "insert into ob_responses (event_id, member_id, name, cohort, attendance, is_late, submitted_at) values (?, ?, ?, ?, ?, ?, ?)",
-                    event.getId(), ob.getId(), "동료", 12, "ABSENT", true, NOW));
+                    "insert into ob_responses (member_id, name, cohort, attendance, is_late, submitted_at) values (?, ?, ?, ?, ?, ?)",
+                    ob.getId(), "동료", 12, "ABSENT", true, NOW));
 
             // then
             assertThat(error25)
                     .satisfies(DomainPersistenceTests::assertCheckViolation);
 
-            // when
-            var error26 = catchThrowable(() -> jdbc.update(
-                    "insert into ob_responses (event_id, member_id, name, cohort, attendance, is_late, submitted_at) values (?, ?, ?, ?, ?, ?, ?)",
-                    event().getId(), ob.getId(), "동료", 12, "ABSENT", false, NOW));
-
-            // then
-            assertThat(error26)
-                    .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         });
     }
 }

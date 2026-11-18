@@ -7,8 +7,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hansung.likelion14th.global.entity.BaseEntity;
 import org.hansung.likelion14th.domain.common.DomainChecks;
-import org.hansung.likelion14th.domain.event.entity.Event;
-import org.hansung.likelion14th.domain.member.entity.EventMember;
+import org.hansung.likelion14th.domain.member.entity.Member;
 import java.util.Objects;
 
 @Entity
@@ -24,29 +23,19 @@ public class RollingMessage extends BaseEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "event_id", nullable = false, updatable = false)
-    private Event event;
-
     @Column(name = "sender_member_id", nullable = false)
     private Long senderId;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumns({
-        @JoinColumn(name = "event_id", referencedColumnName = "event_id", insertable = false, updatable = false),
-        @JoinColumn(name = "sender_member_id", referencedColumnName = "id", insertable = false, updatable = false)
-    })
-    private EventMember sender;
+    @JoinColumn(name = "sender_member_id", referencedColumnName = "id", insertable = false, updatable = false)
+    private Member sender;
 
     @Column(name = "recipient_member_id", nullable = false)
     private Long recipientId;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumns({
-        @JoinColumn(name = "event_id", referencedColumnName = "event_id", insertable = false, updatable = false),
-        @JoinColumn(name = "recipient_member_id", referencedColumnName = "id", insertable = false, updatable = false)
-    })
-    private EventMember recipient;
+    @JoinColumn(name = "recipient_member_id", referencedColumnName = "id", insertable = false, updatable = false)
+    private Member recipient;
 
     @NotBlank
     @Size(max = 300)
@@ -61,10 +50,8 @@ public class RollingMessage extends BaseEntity {
     @Column(name = "request_id", nullable = false, length = 36, updatable = false)
     private java.util.UUID requestId;
 
-    public static RollingMessage create(EventMember sender, EventMember recipient, String body, java.util.UUID requestId) {
-        DomainChecks.sameEvent(sender.getEvent(), recipient.getEvent());
+    public static RollingMessage create(Member sender, Member recipient, String body, java.util.UUID requestId) {
         RollingMessage message = new RollingMessage();
-        message.event = sender.getEvent();
         message.senderId = DomainChecks.persisted(sender.getId());
         message.sender = sender;
         message.recipientId = DomainChecks.persisted(recipient.getId());

@@ -7,8 +7,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hansung.likelion14th.global.entity.BaseEntity;
 import org.hansung.likelion14th.domain.common.DomainChecks;
-import org.hansung.likelion14th.domain.event.entity.Event;
-import org.hansung.likelion14th.domain.member.entity.EventMember;
+import org.hansung.likelion14th.domain.member.entity.Member;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
@@ -23,19 +22,12 @@ public class ObResponse extends BaseEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "event_id", nullable = false, updatable = false)
-    private Event event;
-
     @Column(name = "member_id", nullable = false)
     private Long memberId;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumns({
-        @JoinColumn(name = "event_id", referencedColumnName = "event_id", insertable = false, updatable = false),
-        @JoinColumn(name = "member_id", referencedColumnName = "id", insertable = false, updatable = false)
-    })
-    private EventMember member;
+    @JoinColumn(name = "member_id", referencedColumnName = "id", insertable = false, updatable = false)
+    private Member member;
 
     @Column(name = "name", nullable = false, length = 50)
     private String name;
@@ -57,7 +49,7 @@ public class ObResponse extends BaseEntity {
     @Column(name = "submitted_at", nullable = false)
     private LocalDateTime submittedAt;
 
-    public static ObResponse create(EventMember member, String name, int cohort, Attendance attendance,
+    public static ObResponse create(Member member, String name, int cohort, Attendance attendance,
                                     boolean late, LocalDateTime expectedArrivalAt, LocalDateTime submittedAt) {
         if (member.getRole() != MemberRole.OB)
             throw new IllegalArgumentException("OB만 참석 응답을 제출할 수 있습니다.");
@@ -66,7 +58,6 @@ public class ObResponse extends BaseEntity {
                 || (late != (expectedArrivalAt != null)))
             throw new IllegalArgumentException("참석 여부와 도착 정보가 일치하지 않습니다.");
         ObResponse response = new ObResponse();
-        response.event = member.getEvent();
         response.memberId = DomainChecks.persisted(member.getId());
         response.member = member;
         response.name = DomainChecks.text(name, 50, "name");
