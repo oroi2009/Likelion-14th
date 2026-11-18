@@ -7,7 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.hansung.likelion14th.domain.auth.dto.request.ExchangeRequest;
 import org.hansung.likelion14th.domain.auth.dto.response.LoginResponse;
 import org.hansung.likelion14th.domain.member.dto.response.ProfileResponse;
-import org.hansung.likelion14th.domain.auth.service.AuthProfileService;
+import org.hansung.likelion14th.domain.member.service.EventMemberService;
 import org.hansung.likelion14th.domain.user.repository.UserRepository;
 import org.hansung.likelion14th.global.jwt.JwtTokenProvider;
 import org.hansung.likelion14th.global.jwt.exception.TokenInvalidException;
@@ -25,7 +25,7 @@ public class AuthController {
     private final LoginCodeStore codes;
     private final JwtTokenProvider tokens;
     private final UserRepository users;
-    private final AuthProfileService profiles;
+    private final EventMemberService profiles;
 
     @PostMapping("/exchange")
     public SuccessResponse<LoginResponse> exchange(@Valid @RequestBody ExchangeRequest body,

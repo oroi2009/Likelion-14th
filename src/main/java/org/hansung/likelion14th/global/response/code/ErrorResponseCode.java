@@ -7,6 +7,8 @@ import lombok.Getter;
 @Getter
 @AllArgsConstructor
 public enum ErrorResponseCode implements BaseResponseCode {
+    PROFILE_ALREADY_EXISTS("MEMBER_409_1", CONFLICT, "이미 해당 행사에 프로필이 있습니다."),
+    INVALID_PROFILE_PART("MEMBER_400_1", BAD_REQUEST, "OB는 파트를 지정할 수 없으며, 14기 회원은 파트가 필수입니다."),
     INVALID_LOGIN_CODE("AUTH_401_1", UNAUTHORIZED, "로그인 코드가 유효하지 않거나 만료되었습니다. 다시 로그인해주세요."),
     EVENT_NOT_FOUND("EVENT_404_1", NOT_FOUND, "행사를 찾을 수 없습니다."),
     BAD_REQUEST_ERROR("GLOBAL_400_1", BAD_REQUEST, "잘못된 요청입니다."),
