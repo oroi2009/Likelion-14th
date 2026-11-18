@@ -13,6 +13,7 @@ import org.hansung.likelion14th.domain.member.entity.MemberRole;
 import org.hansung.likelion14th.domain.member.repository.MemberRepository;
 import org.hansung.likelion14th.global.exception.BaseException;
 import org.hansung.likelion14th.global.response.code.ErrorResponseCode;
+import org.hansung.likelion14th.domain.attendance.exception.AttendanceErrorCode;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -32,11 +33,11 @@ public class AttendanceService {
             throw new BaseException(ErrorResponseCode.ACCESS_DENIED_REQUEST);
         }
         if (responses.existsByMemberId(member.getId())) {
-            throw new BaseException(ErrorResponseCode.ATTENDANCE_ALREADY_SUBMITTED);
+            throw new BaseException(AttendanceErrorCode.ATTENDANCE_ALREADY_SUBMITTED);
         }
         if ((request.attendance() == Attendance.ABSENT && request.late())
                 || (request.late() != (request.expectedArrivalAt() != null))) {
-            throw new BaseException(ErrorResponseCode.INVALID_ATTENDANCE_ARRIVAL);
+            throw new BaseException(AttendanceErrorCode.INVALID_ATTENDANCE_ARRIVAL);
         }
         // 이름·기수는 참석 응답의 입력값을 보존하며 기존 프로필을 변경하지 않는다.
         var response = ObResponse.create(member, request.name(), request.cohort(), request.attendance(),
@@ -46,7 +47,7 @@ public class AttendanceService {
         } catch (DataIntegrityViolationException exception) {
             // 동시에 사전 조회를 통과한 요청도 회원별 UNIQUE 제약으로 한 건만 저장한다.
             if (isDuplicateResponse(exception)) {
-                throw new BaseException(ErrorResponseCode.ATTENDANCE_ALREADY_SUBMITTED);
+                throw new BaseException(AttendanceErrorCode.ATTENDANCE_ALREADY_SUBMITTED);
             }
             throw exception;
         }

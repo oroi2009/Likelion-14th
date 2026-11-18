@@ -7,11 +7,6 @@ import lombok.Getter;
 @Getter
 @AllArgsConstructor
 public enum ErrorResponseCode implements BaseResponseCode {
-    ATTENDANCE_ALREADY_SUBMITTED("ATTENDANCE_409_1", CONFLICT, "이미 참석 응답을 제출했습니다."),
-    INVALID_ATTENDANCE_ARRIVAL("ATTENDANCE_400_1", BAD_REQUEST, "불참 시 지각할 수 없으며, 지각하는 경우에만 예상 도착 시간을 입력해야 합니다."),
-    PROFILE_ALREADY_EXISTS("MEMBER_409_1", CONFLICT, "이미 프로필이 있습니다."),
-    INVALID_PROFILE_PART("MEMBER_400_1", BAD_REQUEST, "OB는 파트를 지정할 수 없으며, 14기 회원은 파트가 필수입니다."),
-    INVALID_LOGIN_CODE("AUTH_401_1", UNAUTHORIZED, "로그인 코드가 유효하지 않거나 만료되었습니다. 다시 로그인해주세요."),
     BAD_REQUEST_ERROR("GLOBAL_400_1", BAD_REQUEST, "잘못된 요청입니다."),
     INVALID_HTTP_MESSAGE_BODY("GLOBAL_400_2", BAD_REQUEST, "HTTP 요청 바디의 형식이 잘못되었습니다."),
     INVALID_HTTP_MESSAGE_PARAMETER("GLOBAL_400_3", BAD_REQUEST, "HTTP 요청 파라미터 형식이 잘못되었습니다."),
