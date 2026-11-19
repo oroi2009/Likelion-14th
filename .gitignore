@@ -10,3 +10,6 @@ out/
 !.env.example
 src/main/resources/application-local.*
 application-secret.properties
+
+# Local-only seed SQL, Postman instructions and credentials
+/.local/

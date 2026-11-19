@@ -1,7 +1,7 @@
 package org.hansung.likelion14th.global.oauth;
 import jakarta.servlet.http.HttpSession;
 import org.hansung.likelion14th.global.exception.BaseException;
-import org.hansung.likelion14th.global.response.code.ErrorResponseCode;
+import org.hansung.likelion14th.domain.auth.exception.AuthErrorCode;
 import org.springframework.stereotype.Component;
 import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
@@ -43,6 +43,6 @@ public class LoginCodeStore {
             } catch (IllegalStateException expiredSession) { throw invalid(); }
         }
     }
-    private BaseException invalid() { return new BaseException(ErrorResponseCode.INVALID_LOGIN_CODE); }
+    private BaseException invalid() { return new BaseException(AuthErrorCode.INVALID_LOGIN_CODE); }
     private record Entry(String code, Long userId, Instant expiresAt) implements Serializable {}
 }
