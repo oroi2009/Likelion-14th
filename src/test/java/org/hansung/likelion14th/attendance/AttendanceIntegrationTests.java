@@ -28,6 +28,8 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:attendance;DB_CLOSE_DELAY=-1")
@@ -234,6 +236,92 @@ class AttendanceIntegrationTests {
         // then
         result.andExpect(status().isUnauthorized());
         assertThat(responses.count()).isZero();
+    }
+
+    @DisplayName("제출한 OB는 자신의 참석 응답과 제출 완료 상태를 조회한다")
+    @Test
+    void readsOwnSubmission() throws Exception {
+        // given
+        createMember(MemberRole.OB);
+        submit(validBody()).andExpect(status().isCreated());
+        var saved = responses.findAll().getFirst();
+
+        // when
+        var result = mvc.perform(get(PATH).header("Authorization", "Bearer " + token));
+
+        // then
+        result.andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("GLOBAL_200"))
+                .andExpect(jsonPath("$.data.submitted").value(true))
+                .andExpect(jsonPath("$.data.response.responseId").value(saved.getId()))
+                .andExpect(jsonPath("$.data.response.name").value("참석자"))
+                .andExpect(jsonPath("$.data.response.cohort").value(12))
+                .andExpect(jsonPath("$.data.response.attendance").value("ATTEND"))
+                .andExpect(jsonPath("$.data.response.late").value(false))
+                .andExpect(jsonPath("$.data.response.expectedArrivalAt").value(nullValue()))
+                .andExpect(jsonPath("$.data.response.submittedAt").isString());
+    }
+
+    @DisplayName("미제출 OB는 다른 회원의 응답이 있어도 자신의 미제출 상태를 조회한다")
+    @Test
+    void returnsNotSubmittedWithoutExposingOthers() throws Exception {
+        // given
+        createMember(MemberRole.OB);
+        submit(validBody()).andExpect(status().isCreated());
+        var otherUser = users.saveAndFlush(User.create("other-ob"));
+        members.saveAndFlush(Member.create(otherUser, "다른 OB", null, MemberRole.OB, null));
+        var otherToken = tokens.createAccessToken(otherUser.getId());
+
+        // when
+        var result = mvc.perform(get(PATH).header("Authorization", "Bearer " + otherToken));
+
+        // then
+        result.andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.submitted").value(false))
+                .andExpect(jsonPath("$.data.response").value(nullValue()));
+        assertThat(responses.count()).isEqualTo(1);
+    }
+
+    @DisplayName("OB 외 모든 역할은 내 참석 응답을 조회할 수 없다")
+    @ParameterizedTest
+    @EnumSource(value = MemberRole.class, names = "OB", mode = EnumSource.Mode.EXCLUDE)
+    void rejectsNonObRead(MemberRole role) throws Exception {
+        // given
+        createMember(role);
+
+        // when
+        var result = mvc.perform(get(PATH).header("Authorization", "Bearer " + token));
+
+        // then
+        result.andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("GLOBAL_403"));
+    }
+
+    @DisplayName("프로필 미생성은 미제출 상태가 아니라 접근 거절로 처리한다")
+    @Test
+    void rejectsReadWithoutProfile() throws Exception {
+        // given
+        var request = get(PATH).header("Authorization", "Bearer " + token);
+
+        // when
+        var result = mvc.perform(request);
+
+        // then
+        result.andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("GLOBAL_403"));
+    }
+
+    @DisplayName("미인증 사용자의 내 참석 응답 조회를 거절한다")
+    @Test
+    void rejectsUnauthenticatedRead() throws Exception {
+        // given
+        var request = get(PATH);
+
+        // when
+        var result = mvc.perform(request);
+
+        // then
+        result.andExpect(status().isUnauthorized());
     }
 
     private Member createMember(MemberRole role) {

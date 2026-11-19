@@ -6,10 +6,12 @@ import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.hansung.likelion14th.domain.attendance.dto.request.SubmitAttendanceRequest;
 import org.hansung.likelion14th.domain.attendance.dto.response.AttendanceResponse;
+import org.hansung.likelion14th.domain.attendance.dto.response.MyAttendanceResponse;
 import org.hansung.likelion14th.domain.attendance.entity.Attendance;
 import org.hansung.likelion14th.domain.attendance.entity.ObResponse;
 import org.hansung.likelion14th.domain.attendance.repository.ObResponseRepository;
 import org.hansung.likelion14th.domain.member.entity.MemberRole;
+import org.hansung.likelion14th.domain.member.entity.Member;
 import org.hansung.likelion14th.domain.member.repository.MemberRepository;
 import org.hansung.likelion14th.global.exception.BaseException;
 import org.hansung.likelion14th.global.response.code.ErrorResponseCode;
@@ -25,13 +27,17 @@ public class AttendanceService {
     private final MemberRepository members;
     private final ObResponseRepository responses;
 
+    @Transactional(readOnly = true)
+    public MyAttendanceResponse getMine(Long userId) {
+        var member = requireObMember(userId);
+        return responses.findByMemberId(member.getId())
+                .map(MyAttendanceResponse::from)
+                .orElseGet(MyAttendanceResponse::notSubmitted);
+    }
+
     @Transactional
     public AttendanceResponse submit(Long userId, SubmitAttendanceRequest request) {
-        var member = members.findByUserId(userId)
-                .orElseThrow(() -> new BaseException(ErrorResponseCode.ACCESS_DENIED_REQUEST));
-        if (member.getRole() != MemberRole.OB) {
-            throw new BaseException(ErrorResponseCode.ACCESS_DENIED_REQUEST);
-        }
+        var member = requireObMember(userId);
         if (responses.existsByMemberId(member.getId())) {
             throw new BaseException(AttendanceErrorCode.ATTENDANCE_ALREADY_SUBMITTED);
         }
@@ -51,6 +57,15 @@ public class AttendanceService {
             }
             throw exception;
         }
+    }
+
+    private Member requireObMember(Long userId) {
+        var member = members.findByUserId(userId)
+                .orElseThrow(() -> new BaseException(ErrorResponseCode.ACCESS_DENIED_REQUEST));
+        if (member.getRole() != MemberRole.OB) {
+            throw new BaseException(ErrorResponseCode.ACCESS_DENIED_REQUEST);
+        }
+        return member;
     }
 
     private boolean isDuplicateResponse(Throwable exception) {
