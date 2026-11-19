@@ -25,6 +25,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = {
@@ -259,6 +260,85 @@ class AwardVoteIntegrationTests {
         // then
         result.andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("AWARD_503_1"));
         assertEmptyVotes();
+    }
+
+    @DisplayName("14기 모든 역할은 투표 기간 밖에서도 미제출 상태를 조회한다")
+    @ParameterizedTest
+    @EnumSource(value = MemberRole.class, names = "OB", mode = EnumSource.Mode.EXCLUDE)
+    void readsNotSubmittedOutsidePeriod(MemberRole role) throws Exception {
+        // given
+        createMember(role);
+        when(clock.instant()).thenReturn(START.minusSeconds(1));
+
+        // when
+        var result = mvc.perform(get(PATH).header("Authorization", "Bearer " + tokens.createAccessToken(user.getId())));
+
+        // then
+        result.andExpect(status().isOk()).andExpect(jsonPath("$.data.submitted").value(false));
+        assertEmptyVotes();
+    }
+
+    @DisplayName("마감 후에도 제출 상태만 반환하고 선택 내용은 노출하지 않는다")
+    @Test
+    void readsSubmittedAfterDeadline() throws Exception {
+        // given
+        createMember(MemberRole.MEMBER);
+        submit(body("본인")).andExpect(status().isCreated());
+        when(clock.instant()).thenReturn(START.plusSeconds(3600));
+
+        // when
+        var result = mvc.perform(get(PATH).header("Authorization", "Bearer " + tokens.createAccessToken(user.getId())));
+
+        // then
+        result.andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("GLOBAL_200"))
+                .andExpect(jsonPath("$.data.submitted").value(true))
+                .andExpect(jsonPath("$.data.length()").value(1));
+        assertThat(ballots.count()).isEqualTo(1);
+        assertThat(answers.count()).isEqualTo(7);
+    }
+
+    @DisplayName("동명이인 회원의 투표는 본인의 제출 상태에 영향을 주지 않는다")
+    @Test
+    void distinguishesMembersWithSameName() throws Exception {
+        // given
+        createMember(MemberRole.MEMBER);
+        submit(body("본인")).andExpect(status().isCreated());
+        var other = users.saveAndFlush(User.create("same-name-user"));
+        members.saveAndFlush(Member.create(other, "본인", 14, MemberRole.MEMBER, Part.BACKEND));
+
+        // when
+        var result = mvc.perform(get(PATH).header("Authorization", "Bearer " + tokens.createAccessToken(other.getId())));
+
+        // then
+        result.andExpect(status().isOk()).andExpect(jsonPath("$.data.submitted").value(false));
+    }
+
+    @DisplayName("OB와 프로필 미생성 계정은 제출 여부를 조회할 수 없다")
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void rejectsIneligibleStatusRead(boolean ob) throws Exception {
+        // given
+        if (ob) createMember(MemberRole.OB);
+
+        // when
+        var result = mvc.perform(get(PATH).header("Authorization", "Bearer " + tokens.createAccessToken(user.getId())));
+
+        // then
+        result.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("GLOBAL_403"));
+    }
+
+    @DisplayName("미인증 요청은 투표 제출 여부를 조회할 수 없다")
+    @Test
+    void rejectsUnauthenticatedStatusRead() throws Exception {
+        // given
+        var request = get(PATH);
+
+        // when
+        var result = mvc.perform(request);
+
+        // then
+        result.andExpect(status().isUnauthorized());
     }
 
     private Member createMember(MemberRole role) {

@@ -56,4 +56,22 @@ Authorization: Bearer {accessToken}, Content-Type: application/json. JSESSIONID 
 
 제출 서비스에서 시각을 확인한 순간이 시작 이상·마감 미만이어야 한다. 마감 직전 허용된 요청이 마감 후 커밋되는 것까지 제한하지는 않는다.
 
-후보의 REP·VICE_REP는 후보 분류용이며 회원 프로필 Part에는 추가하지 않았다. 후보 파트는 null도 허용한다. 목록 조회와 제출 여부 조회는 이번 커밋 범위에 포함하지 않는다.
+후보의 REP·VICE_REP는 후보 분류용이며 회원 프로필 Part에는 추가하지 않았다. 후보 파트는 null도 허용한다. 목록 조회는 제공하지 않는다. 제출 여부 조회는 아래 별도 API로 제공한다.
+
+## 내 투표 제출 여부 조회
+
+`GET /api/awards/votes/me`
+
+Authorization: Bearer {accessToken}. Query·Path Variable·Body·JSESSIONID 없음.
+
+HTTP 200 / GLOBAL_200. 공통 응답 data는 다음과 같다.
+
+```json
+{"submitted": false}
+```
+
+제출 완료면 true, 미제출이면 false. 미제출은 404가 아니다. 선택 내용·후보·투표지 ID는 반환하지 않는다.
+
+JWT 계정의 memberId로 확인하므로 회원 이름이 같아도 혼동하지 않는다. 14기 역할만 허용하며 OB·프로필 미생성은 403 GLOBAL_403, 미인증·만료·유효하지 않은 JWT는 기존 GLOBAL_401_* 응답이다. 예상하지 못한 오류는 500 GLOBAL_500이다.
+
+투표 시작 전·마감 이후에도 조회할 수 있다. submitted=false이면 입력 화면으로, true이면 제출 완료 화면으로 분기한다. false가 현재 제출 가능한 시간이라는 의미는 아니며, 제출 시 서버의 기간 검증이 별도로 적용된다.
