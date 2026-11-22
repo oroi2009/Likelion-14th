@@ -310,7 +310,7 @@ class DomainPersistenceTests {
             Project project = save(Project.create("작품", "소개", "설명", 0));
 
             // when
-            ProjectImage image = save(ProjectImage.create(project, "https://example.com/image.png", "소개 이미지", 0));
+            ProjectImage image = save(ProjectImage.create(project, "projects/1/image.png", "소개 이미지", 0));
             em.clear();
 
             // then
@@ -318,8 +318,8 @@ class DomainPersistenceTests {
 
             // when
             var error16 = catchThrowable(() -> jdbc.update(
-                    "insert into project_images (project_id, image_url, sort_order) values (?, ?, ?)",
-                    project.getId(), "https://example.com/other.png", 0));
+                    "insert into project_images (project_id, object_key, sort_order) values (?, ?, ?)",
+                    project.getId(), "projects/1/other.png", 0));
 
             // then
             assertThat(error16)
