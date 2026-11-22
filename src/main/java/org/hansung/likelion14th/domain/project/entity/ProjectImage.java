@@ -23,9 +23,8 @@ public class ProjectImage extends BaseEntity {
     @JoinColumn(name = "project_id", nullable = false, updatable = false)
     private Project project;
 
-    @Lob
-    @Column(name = "image_url", nullable = false)
-    private String imageUrl;
+    @Column(name = "object_key", nullable = false, length = 1024)
+    private String objectKey;
 
     @Column(name = "alt_text", nullable = true, length = 255)
     private String altText;
@@ -33,10 +32,17 @@ public class ProjectImage extends BaseEntity {
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;
 
-    public static ProjectImage create(Project project, String imageUrl, String altText, int sortOrder) {
+    public static ProjectImage create(Project project, String objectKey, String altText, int sortOrder) {
         ProjectImage image = new ProjectImage();
         image.project = Objects.requireNonNull(project);
-        image.imageUrl = DomainChecks.text(imageUrl, Integer.MAX_VALUE, "imageUrl");
+        String key = DomainChecks.text(objectKey, 1024, "objectKey");
+        if (!key.equals(objectKey) || key.startsWith("/") || key.contains("://") || key.contains("\\")
+                || key.codePoints().anyMatch(Character::isISOControl)
+                || key.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 1024
+                || java.util.Arrays.stream(key.split("/", -1)).anyMatch(segment -> segment.equals(".") || segment.equals(".."))) {
+            throw new IllegalArgumentException("유효한 S3 object key를 입력해주세요.");
+        }
+        image.objectKey = key;
         image.altText = altText;
         image.sortOrder = DomainChecks.nonNegative(sortOrder);
         return image;
