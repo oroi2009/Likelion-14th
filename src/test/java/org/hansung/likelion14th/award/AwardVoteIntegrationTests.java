@@ -29,15 +29,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = {
-    "spring.datasource.url=jdbc:h2:mem:award-vote;DB_CLOSE_DELAY=-1",
-    "app.award.voting.starts-at=2026-12-18T18:00:00",
-    "app.award.voting.ends-at=2026-12-18T19:00:00"
+    "spring.datasource.url=jdbc:h2:mem:award-vote;DB_CLOSE_DELAY=-1"
 })
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class AwardVoteIntegrationTests {
     private static final String PATH = "/api/awards/votes/me";
-    private static final Instant START = Instant.parse("2026-12-18T09:00:00Z");
+    private static final Instant START = Instant.parse("2026-11-21T15:00:00Z");
+    private static final long VOTING_SECONDS = Duration.between(START, Instant.parse("2026-12-18T09:00:00Z")).getSeconds();
     @Autowired MockMvc mvc;
     @Autowired UserRepository users;
     @Autowired MemberRepository members;
@@ -132,11 +131,11 @@ class AwardVoteIntegrationTests {
 
     @DisplayName("시작 직전과 마감 시각 이후에는 제출할 수 없다")
     @ParameterizedTest
-    @ValueSource(longs = {-1, 3600, 3601})
+    @ValueSource(longs = {-1, 0, 1})
     void rejectsOutsidePeriod(long seconds) throws Exception {
         // given
         createMember(MemberRole.MEMBER);
-        when(clock.instant()).thenReturn(START.plusSeconds(seconds));
+        when(clock.instant()).thenReturn(START.plusSeconds(seconds < 0 ? seconds : VOTING_SECONDS + seconds));
 
         // when
         var result = submit(body("본인"));
@@ -151,7 +150,7 @@ class AwardVoteIntegrationTests {
     void acceptsJustBeforeEnd() throws Exception {
         // given
         createMember(MemberRole.MEMBER);
-        when(clock.instant()).thenReturn(START.plusSeconds(3599));
+        when(clock.instant()).thenReturn(START.plusSeconds(VOTING_SECONDS - 1));
 
         // when
         var result = submit(body("본인"));
@@ -284,7 +283,7 @@ class AwardVoteIntegrationTests {
         // given
         createMember(MemberRole.MEMBER);
         submit(body("본인")).andExpect(status().isCreated());
-        when(clock.instant()).thenReturn(START.plusSeconds(3600));
+        when(clock.instant()).thenReturn(START.plusSeconds(VOTING_SECONDS));
 
         // when
         var result = mvc.perform(get(PATH).header("Authorization", "Bearer " + tokens.createAccessToken(user.getId())));
