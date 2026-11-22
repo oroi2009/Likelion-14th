@@ -17,7 +17,7 @@ import java.util.Objects;
     @UniqueConstraint(name = "uk_rolling_request", columnNames = {"request_id"})
 }, indexes = {
     @Index(name = "idx_rolling_recipient_created", columnList = "recipient_member_id, created_at, id")
-}, check = @CheckConstraint(constraint = "char_length(trim(body)) between 1 and 500"))
+}, check = @CheckConstraint(constraint = "char_length(trim(body)) between 1 and 300"))
 public class RollingMessage extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -38,8 +38,8 @@ public class RollingMessage extends BaseEntity {
     private Member recipient;
 
     @NotBlank
-    @Size(max = 500)
-    @Column(name = "body", nullable = false, length = 500)
+    @Size(max = 300)
+    @Column(name = "body", nullable = false, length = 300)
     private String body;
 
     @org.hibernate.annotations.ColumnDefault("true")
@@ -56,7 +56,7 @@ public class RollingMessage extends BaseEntity {
         message.sender = sender;
         message.recipientId = DomainChecks.persisted(recipient.getId());
         message.recipient = recipient;
-        message.body = DomainChecks.text(body, 500, "body");
+        message.body = DomainChecks.text(body, 300, "body");
         message.anonymous = anonymous;
         message.requestId = Objects.requireNonNull(requestId);
         return message;

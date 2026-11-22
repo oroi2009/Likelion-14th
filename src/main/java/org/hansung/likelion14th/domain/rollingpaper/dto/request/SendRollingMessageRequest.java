@@ -6,6 +6,6 @@ import java.util.UUID;
 public record SendRollingMessageRequest(
         @NotNull UUID requestId,
         @NotNull @Positive Long recipientMemberId,
-        @NotBlank @Size(max = 500) String body,
+        @NotBlank @Size(max = 300) String body,
         @NotNull Boolean anonymous
 ) {}

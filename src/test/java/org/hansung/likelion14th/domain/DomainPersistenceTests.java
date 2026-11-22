@@ -148,9 +148,9 @@ class DomainPersistenceTests {
         });
     }
 
-    // 미저장 수신자·공백 본문·500자 초과 본문은 메시지 생성 시 거절한다
+    // 미저장 수신자·공백 본문·300자 초과 본문은 메시지 생성 시 거절한다
     @Test
-    @DisplayName("미저장 수신자·공백 본문·500자 초과 본문은 메시지 생성 시 거절한다")
+    @DisplayName("미저장 수신자·공백 본문·300자 초과 본문은 메시지 생성 시 거절한다")
     void messageRequiresPersistedProfileAndValidBody() {
         tx(() -> {
             // given
@@ -173,7 +173,7 @@ class DomainPersistenceTests {
                     .isInstanceOf(IllegalArgumentException.class);
 
             // when
-            var error8 = catchThrowable(() -> RollingMessage.create(sender, sender, "가".repeat(501), true, UUID.randomUUID()));
+            var error8 = catchThrowable(() -> RollingMessage.create(sender, sender, "가".repeat(301), true, UUID.randomUUID()));
 
             // then
             assertThat(error8)

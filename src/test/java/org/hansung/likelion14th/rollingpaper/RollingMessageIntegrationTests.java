@@ -69,7 +69,7 @@ class RollingMessageIntegrationTests {
         assertThat(saved.isAnonymous()).isTrue();
     }
 
-    @DisplayName("500자는 저장하고 501자 또는 공백 본문은 거절한다")
+    @DisplayName("300자는 저장하고 301자 또는 공백 본문은 거절한다")
     @Test
     void validatesBodyBoundary() throws Exception {
         // given
@@ -78,15 +78,15 @@ class RollingMessageIntegrationTests {
 
         // when
         var blank = send(body(UUID.randomUUID(), recipient.getId(), "   "));
-        var tooLong = send(body(UUID.randomUUID(), recipient.getId(), "가".repeat(501)));
-        var boundary = send(body(UUID.randomUUID(), recipient.getId(), "가".repeat(500)));
+        var tooLong = send(body(UUID.randomUUID(), recipient.getId(), "가".repeat(301)));
+        var boundary = send(body(UUID.randomUUID(), recipient.getId(), "가".repeat(300)));
 
         // then
         blank.andExpect(status().isBadRequest());
         tooLong.andExpect(status().isBadRequest());
         boundary.andExpect(status().isCreated());
         assertThat(messages.count()).isEqualTo(1);
-        assertThat(messages.findAll().getFirst().getBody()).hasSize(500);
+        assertThat(messages.findAll().getFirst().getBody()).hasSize(300);
     }
 
     @DisplayName("같은 수신자와 본문이어도 새로운 요청 ID라면 추가 메시지로 저장한다")
