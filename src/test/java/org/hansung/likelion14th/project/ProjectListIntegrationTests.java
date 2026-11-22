@@ -133,6 +133,99 @@ class ProjectListIntegrationTests {
         anonymous.andExpect(status().isUnauthorized());
     }
 
+    @DisplayName("OB는 상세 소개 전체와 해당 프로젝트의 이미지만 노출 순서대로 조회한다")
+    @Test
+    void readsProjectDetails() throws Exception {
+        // given
+        createMember(MemberRole.OB);
+        var project = projects.saveAndFlush(Project.create("작품", "대표 요약", "전체 상세 설명", 1));
+        var other = projects.saveAndFlush(Project.create("다른 작품", "다른 요약", "다른 설명", 2));
+        var last = images.saveAndFlush(ProjectImage.create(project, "projects/1/last.png", null, 8));
+        var first = images.saveAndFlush(ProjectImage.create(project, "projects/1/first.png", "첫 화면", 2));
+        images.saveAndFlush(ProjectImage.create(other, "projects/2/cover.png", null, 0));
+        var stats = emf.unwrap(SessionFactory.class).getStatistics();
+        stats.clear();
+
+        // when
+        var result = mvc.perform(get("/api/projects/" + project.getId()).header("Authorization", "Bearer " + token));
+        long queryCount = stats.getPrepareStatementCount();
+
+        // then
+        result.andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.projectId").value(project.getId()))
+                .andExpect(jsonPath("$.data.name").value("작품"))
+                .andExpect(jsonPath("$.data.tagline").value("대표 요약"))
+                .andExpect(jsonPath("$.data.description").value("전체 상세 설명"))
+                .andExpect(jsonPath("$.data.images.length()").value(2))
+                .andExpect(jsonPath("$.data.images[0].imageId").value(first.getId()))
+                .andExpect(jsonPath("$.data.images[0].imageUrl").value("https://images.example.com/projects/1/first.png"))
+                .andExpect(jsonPath("$.data.images[0].altText").value("첫 화면"))
+                .andExpect(jsonPath("$.data.images[0].sortOrder").value(2))
+                .andExpect(jsonPath("$.data.images[1].imageId").value(last.getId()))
+                .andExpect(jsonPath("$.data.images[1].altText").value(nullValue()));
+        assertThat(queryCount).isLessThanOrEqualTo(4);
+    }
+
+    @DisplayName("이미지가 없는 프로젝트 상세는 빈 이미지 목록을 반환한다")
+    @Test
+    void readsDetailWithoutImages() throws Exception {
+        // given
+        createMember(MemberRole.OB);
+        var project = projects.saveAndFlush(Project.create("작품", "요약", "설명", 0));
+        // when
+        var result = mvc.perform(get("/api/projects/" + project.getId()).header("Authorization", "Bearer " + token));
+        // then
+        result.andExpect(status().isOk()).andExpect(jsonPath("$.data.images").isEmpty());
+    }
+
+    @DisplayName("없는 프로젝트 상세는 도메인 404 오류를 반환한다")
+    @Test
+    void rejectsMissingProject() throws Exception {
+        // given
+        createMember(MemberRole.OB);
+        // when
+        var result = mvc.perform(get("/api/projects/999999").header("Authorization", "Bearer " + token));
+        // then
+        result.andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("PROJECT_404_1"));
+    }
+
+    @DisplayName("프로젝트 ID가 양수가 아니거나 숫자가 아니면 400으로 거절한다")
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "-1", "invalid"})
+    void validatesDetailId(String id) throws Exception {
+        // given
+        createMember(MemberRole.OB);
+        // when
+        var result = mvc.perform(get("/api/projects/" + id).header("Authorization", "Bearer " + token));
+        // then
+        result.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("GLOBAL_400_3"));
+    }
+
+    @DisplayName("OB 외 역할은 프로젝트 존재 여부와 관계없이 상세 조회가 거절된다")
+    @ParameterizedTest
+    @EnumSource(value = MemberRole.class, names = "OB", mode = EnumSource.Mode.EXCLUDE)
+    void rejectsNonObDetail(MemberRole role) throws Exception {
+        // given
+        createMember(role);
+        // when
+        var result = mvc.perform(get("/api/projects/999999").header("Authorization", "Bearer " + token));
+        // then
+        result.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("GLOBAL_403"));
+    }
+
+    @DisplayName("미인증 또는 프로필 미생성 사용자는 상세 조회를 할 수 없다")
+    @Test
+    void requiresProfileForDetail() throws Exception {
+        // given
+        var request = get("/api/projects/999999").header("Authorization", "Bearer " + token);
+        // when
+        var missingProfile = mvc.perform(request);
+        var anonymous = mvc.perform(get("/api/projects/999999"));
+        // then
+        missingProfile.andExpect(status().isForbidden());
+        anonymous.andExpect(status().isUnauthorized());
+    }
+
     private void createMember(MemberRole role) {
         members.saveAndFlush(Member.create(user, "동료", role == MemberRole.OB ? null : 14,
                 role, role == MemberRole.OB ? null : Part.BACKEND));

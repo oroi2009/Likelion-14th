@@ -1,6 +1,8 @@
 package org.hansung.likelion14th.domain.project.controller;
 
 import java.util.List;
+import jakarta.validation.constraints.Positive;
+import org.hansung.likelion14th.domain.project.dto.response.ProjectDetailResponse;
 import lombok.RequiredArgsConstructor;
 import org.hansung.likelion14th.domain.project.dto.response.ProjectSummaryResponse;
 import org.hansung.likelion14th.domain.project.service.ProjectService;
@@ -18,5 +20,11 @@ public class ProjectController {
     @GetMapping
     public SuccessResponse<List<ProjectSummaryResponse>> getProjects(@AuthenticationPrincipal LoginUser user) {
         return SuccessResponse.ok(projects.getProjects(user.userId()));
+    }
+
+    @GetMapping("/{projectId}")
+    public SuccessResponse<ProjectDetailResponse> getProject(@AuthenticationPrincipal LoginUser user,
+            @PathVariable @Positive Long projectId) {
+        return SuccessResponse.ok(projects.getProject(user.userId(), projectId));
     }
 }
