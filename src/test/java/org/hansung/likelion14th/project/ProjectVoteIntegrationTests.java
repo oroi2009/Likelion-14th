@@ -8,6 +8,7 @@ import org.hansung.likelion14th.domain.member.repository.MemberRepository;
 import org.hansung.likelion14th.domain.user.entity.User;
 import org.hansung.likelion14th.domain.user.repository.UserRepository;
 import org.hansung.likelion14th.domain.project.entity.Project;
+import org.hansung.likelion14th.domain.project.entity.ProjectImage;
 import org.hansung.likelion14th.domain.project.repository.*;
 import org.hansung.likelion14th.global.jwt.JwtTokenProvider;
 import org.junit.jupiter.api.*;
@@ -23,9 +24,13 @@ import org.springframework.test.web.servlet.ResultActions;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:project-vote;DB_CLOSE_DELAY=-1")
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:project-vote;DB_CLOSE_DELAY=-1",
+        "app.project.images.base-url=https://images.example.com"
+})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class ProjectVoteIntegrationTests {
@@ -37,6 +42,7 @@ class ProjectVoteIntegrationTests {
     @Autowired MemberRepository members;
     @Autowired ProjectRepository projects;
     @Autowired ProjectVoteRepository votes;
+    @Autowired ProjectImageRepository images;
     @Autowired JwtTokenProvider tokens;
     @MockitoBean(name = "jwtClock") Clock clock;
     private User user;
@@ -45,7 +51,7 @@ class ProjectVoteIntegrationTests {
     @BeforeEach
     void prepare() {
         when(clock.instant()).thenReturn(START);
-        votes.deleteAll(); projects.deleteAll(); members.deleteAll(); users.deleteAll();
+        votes.deleteAll(); images.deleteAll(); projects.deleteAll(); members.deleteAll(); users.deleteAll();
         user = users.saveAndFlush(User.create("ob-voter"));
         project = projects.saveAndFlush(Project.create("작품", "요약", "설명", 0));
     }
@@ -176,6 +182,102 @@ class ProjectVoteIntegrationTests {
         // then
         result.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("GLOBAL_400_2"));
         assertThat(votes.count()).isZero();
+    }
+
+    @DisplayName("미제출 OB는 투표 기간 전후에도 200과 미제출 상태를 조회한다")
+    @ParameterizedTest
+    @ValueSource(strings = {"before-start", "after-end"})
+    void readsNotSubmittedOutsidePeriod(String point) throws Exception {
+        // given
+        createMember(MemberRole.OB);
+        when(clock.instant()).thenReturn(point.equals("before-start") ? START.minusSeconds(1) : END);
+        // when
+        var result = getMyVote();
+        // then
+        result.andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.submitted").value(false))
+                .andExpect(jsonPath("$.data.project").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @DisplayName("마감 후에도 선택한 프로젝트와 정렬 순서가 가장 앞선 대표 이미지를 조회한다")
+    @Test
+    void readsSelectedProjectAfterDeadline() throws Exception {
+        // given
+        createMember(MemberRole.OB);
+        images.saveAndFlush(ProjectImage.create(project, "projects/second.png", null, 20));
+        images.saveAndFlush(ProjectImage.create(project, "projects/first.png", null, 10));
+        submit(body(project.getId())).andExpect(status().isCreated());
+        when(clock.instant()).thenReturn(END.plusSeconds(1));
+        // when
+        var result = getMyVote();
+        // then
+        result.andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.submitted").value(true))
+                .andExpect(jsonPath("$.data.project.projectId").value(project.getId()))
+                .andExpect(jsonPath("$.data.project.name").value("작품"))
+                .andExpect(jsonPath("$.data.project.tagline").value("요약"))
+                .andExpect(jsonPath("$.data.project.thumbnailUrl").value("https://images.example.com/projects/first.png"));
+    }
+
+    @DisplayName("선택한 프로젝트에 이미지가 없어도 제출 상태와 프로젝트는 반환한다")
+    @Test
+    void readsVoteWithoutImage() throws Exception {
+        // given
+        createMember(MemberRole.OB);
+        submit(body(project.getId())).andExpect(status().isCreated());
+        // when
+        var result = getMyVote();
+        // then
+        result.andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.submitted").value(true))
+                .andExpect(jsonPath("$.data.project.projectId").value(project.getId()))
+                .andExpect(jsonPath("$.data.project.thumbnailUrl").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @DisplayName("이름이 같은 다른 OB의 투표를 본인의 투표로 조회하지 않는다")
+    @Test
+    void isolatesVotesByMemberId() throws Exception {
+        // given
+        createMember(MemberRole.OB);
+        submit(body(project.getId())).andExpect(status().isCreated());
+        user = users.saveAndFlush(User.create("other-ob-voter"));
+        createMember(MemberRole.OB);
+        // when
+        var result = getMyVote();
+        // then
+        result.andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.submitted").value(false))
+                .andExpect(jsonPath("$.data.project").value(org.hamcrest.Matchers.nullValue()));
+        assertThat(votes.count()).isEqualTo(1);
+    }
+
+    @DisplayName("14기 역할은 프로젝트 투표 조회를 할 수 없다")
+    @ParameterizedTest
+    @EnumSource(value = MemberRole.class, names = "OB", mode = EnumSource.Mode.EXCLUDE)
+    void rejectsNonObRead(MemberRole role) throws Exception {
+        // given
+        createMember(role);
+        // when
+        var result = getMyVote();
+        // then
+        result.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("GLOBAL_403"));
+    }
+
+    @DisplayName("투표 조회도 로그인과 OB 프로필이 필요하다")
+    @Test
+    void requiresProfileAndAuthenticationForRead() throws Exception {
+        // given
+        // 로그인 계정만 존재하며 프로필은 아직 생성되지 않았다.
+        // when
+        var missingProfile = getMyVote();
+        var anonymous = mvc.perform(get(PATH));
+        // then
+        missingProfile.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("GLOBAL_403"));
+        anonymous.andExpect(status().isUnauthorized());
+    }
+
+    private ResultActions getMyVote() throws Exception {
+        return mvc.perform(get(PATH).header("Authorization", "Bearer " + tokens.createAccessToken(user.getId())));
     }
 
     private Member createMember(MemberRole role) {

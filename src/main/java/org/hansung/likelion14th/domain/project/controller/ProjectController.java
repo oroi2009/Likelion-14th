@@ -1,6 +1,7 @@
 package org.hansung.likelion14th.domain.project.controller;
 
 import java.util.List;
+import org.hansung.likelion14th.domain.project.dto.response.MyProjectVoteResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.hansung.likelion14th.domain.project.dto.request.SubmitProjectVoteRequest;
@@ -28,6 +29,11 @@ public class ProjectController {
     public SuccessResponse<ProjectVoteResponse> submitVote(@AuthenticationPrincipal LoginUser user,
             @Valid @RequestBody SubmitProjectVoteRequest request) {
         return SuccessResponse.created(votes.submit(user.userId(), request));
+    }
+
+    @GetMapping("/votes/me")
+    public SuccessResponse<MyProjectVoteResponse> getMyVote(@AuthenticationPrincipal LoginUser user) {
+        return SuccessResponse.ok(votes.getMyVote(user.userId()));
     }
 
     @GetMapping
