@@ -159,21 +159,21 @@ class DomainPersistenceTests {
                     "미완료", 14, MemberRole.MEMBER, Part.PLAN);
 
             // when
-            var error6 = catchThrowable(() -> RollingMessage.create(sender, unsaved, "고마워", UUID.randomUUID()));
+            var error6 = catchThrowable(() -> RollingMessage.create(sender, unsaved, "고마워", true, UUID.randomUUID()));
 
             // then
             assertThat(error6)
                     .isInstanceOf(IllegalArgumentException.class);
 
             // when
-            var error7 = catchThrowable(() -> RollingMessage.create(sender, sender, "  ", UUID.randomUUID()));
+            var error7 = catchThrowable(() -> RollingMessage.create(sender, sender, "  ", true, UUID.randomUUID()));
 
             // then
             assertThat(error7)
                     .isInstanceOf(IllegalArgumentException.class);
 
             // when
-            var error8 = catchThrowable(() -> RollingMessage.create(sender, sender, "가".repeat(301), UUID.randomUUID()));
+            var error8 = catchThrowable(() -> RollingMessage.create(sender, sender, "가".repeat(301), true, UUID.randomUUID()));
 
             // then
             assertThat(error8)
@@ -192,7 +192,7 @@ class DomainPersistenceTests {
             UUID request = UUID.randomUUID();
 
             // when
-            RollingMessage message = save(RollingMessage.create(sender, recipient, "고마워", request));
+            RollingMessage message = save(RollingMessage.create(sender, recipient, "고마워", true, request));
             em.clear();
             RollingMessage loaded = em.find(RollingMessage.class, message.getId());
 
@@ -290,7 +290,7 @@ class DomainPersistenceTests {
             // given
             Member sender = member(MemberRole.MEMBER);
             Member recipient = member(MemberRole.MEMBER);
-            save(RollingMessage.create(sender, recipient, "고마워", UUID.randomUUID()));
+            save(RollingMessage.create(sender, recipient, "고마워", true, UUID.randomUUID()));
 
             // when
             var error15 = catchThrowable(() -> jdbc.update("delete from members where id = ?", recipient.getId()));
@@ -426,23 +426,22 @@ class DomainPersistenceTests {
         assertThat(((java.sql.SQLException) root).getErrorCode()).isIn(3819, 23513);
     }
 
-    // DB에서 비익명 메시지와 공백 본문을 거절한다
+    // DB에서 실명 메시지를 허용하고 공백 본문을 거절한다
     @Test
-    @DisplayName("DB에서 비익명 메시지와 공백 본문을 거절한다")
-    void databaseEnforcesAnonymousMessageAndNonBlankBody() {
+    @DisplayName("DB에서 실명 메시지를 허용하고 공백 본문을 거절한다")
+    void databaseAllowsNamedMessageAndRejectsBlankBody() {
         tx(() -> {
             // given
             Member sender = member(MemberRole.MEMBER);
             Member recipient = member(MemberRole.MEMBER);
 
             // when
-            var error21 = catchThrowable(() -> jdbc.update(
+            int inserted = jdbc.update(
                     "insert into rolling_messages (sender_member_id, recipient_member_id, body, is_anonymous, request_id) values (?, ?, ?, ?, ?)",
-                    sender.getId(), recipient.getId(), "고마워", false, UUID.randomUUID().toString()));
+                    sender.getId(), recipient.getId(), "고마워", false, UUID.randomUUID().toString());
 
             // then
-            assertThat(error21)
-                    .satisfies(DomainPersistenceTests::assertCheckViolation);
+            assertThat(inserted).isEqualTo(1);
 
             // when
             var error22 = catchThrowable(() -> jdbc.update(
