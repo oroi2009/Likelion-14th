@@ -1,6 +1,8 @@
 package org.hansung.likelion14th.domain.rollingpaper.service;
 
 import java.util.Locale;
+import org.hansung.likelion14th.domain.rollingpaper.dto.response.ReceivedRollingMessagesResponse;
+import org.springframework.transaction.annotation.Transactional;
 import java.util.Set;
 import org.hansung.likelion14th.domain.member.entity.Member;
 import org.hansung.likelion14th.domain.member.entity.MemberRole;
@@ -35,10 +37,16 @@ public class RollingMessageService {
         this.transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
+    @Transactional(readOnly = true)
+    public ReceivedRollingMessagesResponse getReceived(Long userId) {
+        var member = requireEligibleMember(userId);
+        return ReceivedRollingMessagesResponse.from(messages.findReceivedMessages(member.getId()));
+    }
+
     public SendRollingMessageResponse send(Long userId, SendRollingMessageRequest request) {
         try {
             return transaction.execute(status -> {
-                var sender = requireSender(userId);
+                var sender = requireEligibleMember(userId);
                 var existing = messages.findByRequestId(request.requestId());
                 if (existing.isPresent()) return replay(existing.get(), sender, request);
                 if (sender.getId().equals(request.recipientMemberId())) {
@@ -56,14 +64,14 @@ public class RollingMessageService {
             if (!isDuplicateRequest(exception)) throw exception;
             // UNIQUE 위반으로 실패한 트랜잭션을 종료한 뒤 새 트랜잭션에서 승자의 결과를 읽는다.
             return transaction.execute(status -> {
-                var sender = requireSender(userId);
+                var sender = requireEligibleMember(userId);
                 var existing = messages.findByRequestId(request.requestId()).orElseThrow(() -> exception);
                 return replay(existing, sender, request);
             });
         }
     }
 
-    private Member requireSender(Long userId) {
+    private Member requireEligibleMember(Long userId) {
         var sender = members.findByUserId(userId)
                 .orElseThrow(() -> new BaseException(ErrorResponseCode.ACCESS_DENIED_REQUEST));
         if (!ELIGIBLE_ROLES.contains(sender.getRole())) {

@@ -1,6 +1,7 @@
 package org.hansung.likelion14th.domain.rollingpaper.controller;
 
 import jakarta.validation.Valid;
+import org.hansung.likelion14th.domain.rollingpaper.dto.response.ReceivedRollingMessagesResponse;
 import org.hansung.likelion14th.domain.rollingpaper.dto.request.SendRollingMessageRequest;
 import org.hansung.likelion14th.domain.rollingpaper.dto.response.SendRollingMessageResponse;
 import org.hansung.likelion14th.domain.rollingpaper.service.RollingMessageService;
@@ -21,6 +22,11 @@ import org.springframework.web.bind.annotation.*;
 public class RollingPaperController {
     private final RollingRecipientService recipients;
     private final RollingMessageService messages;
+
+    @GetMapping("/messages/me")
+    public SuccessResponse<ReceivedRollingMessagesResponse> getReceived(@AuthenticationPrincipal LoginUser user) {
+        return SuccessResponse.ok(messages.getReceived(user.userId()));
+    }
 
     @PostMapping("/messages")
     @ResponseStatus(HttpStatus.CREATED)
