@@ -1,0 +1,11 @@
+# Private seed files and local configuration
+.local/
+.env
+.env.*
+!.env.example
+**/application-secret.properties
+**/application-local.*
+.git/
+.gradle/
+.idea/
+# build/libs must remain available: CI downloads the bootJar here.
