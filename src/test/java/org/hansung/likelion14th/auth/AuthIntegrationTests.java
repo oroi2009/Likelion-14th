@@ -216,12 +216,17 @@ class AuthIntegrationTests {
 
         // then
         invalidBodyResponse.andExpect(status().isBadRequest());
-        // when
-        var allowedOriginResponse = mvc.perform(options("/api/auth/exchange").header("Origin", "http://localhost:5173")
-                .header("Access-Control-Request-Method", "POST").header("Access-Control-Request-Headers", "content-type"));
+        for (String origin : new String[] {"http://localhost:5173", "https://ms14night.vercel.app"}) {
+            // when
+            var allowedOriginResponse = mvc.perform(options("/api/auth/exchange").header("Origin", origin)
+                    .header("Access-Control-Request-Method", "POST")
+                    .header("Access-Control-Request-Headers", "content-type,authorization"));
 
-        // then
-        allowedOriginResponse.andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
+            // then
+            allowedOriginResponse.andExpect(status().isOk())
+                    .andExpect(header().string("Access-Control-Allow-Origin", origin))
+                    .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+        }
         // when
         var rejectedOriginResponse = mvc.perform(options("/api/auth/exchange").header("Origin", "https://untrusted.example")
                 .header("Access-Control-Request-Method", "POST"));
