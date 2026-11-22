@@ -1,6 +1,11 @@
 package org.hansung.likelion14th.domain.project.controller;
 
 import java.util.List;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.hansung.likelion14th.domain.project.dto.request.SubmitProjectVoteRequest;
+import org.hansung.likelion14th.domain.project.dto.response.ProjectVoteResponse;
+import org.hansung.likelion14th.domain.project.service.ProjectVoteService;
 import jakarta.validation.constraints.Positive;
 import org.hansung.likelion14th.domain.project.dto.response.ProjectDetailResponse;
 import lombok.RequiredArgsConstructor;
@@ -16,6 +21,14 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class ProjectController {
     private final ProjectService projects;
+    private final ProjectVoteService votes;
+
+    @PostMapping("/votes/me")
+    @ResponseStatus(HttpStatus.CREATED)
+    public SuccessResponse<ProjectVoteResponse> submitVote(@AuthenticationPrincipal LoginUser user,
+            @Valid @RequestBody SubmitProjectVoteRequest request) {
+        return SuccessResponse.created(votes.submit(user.userId(), request));
+    }
 
     @GetMapping
     public SuccessResponse<List<ProjectSummaryResponse>> getProjects(@AuthenticationPrincipal LoginUser user) {
