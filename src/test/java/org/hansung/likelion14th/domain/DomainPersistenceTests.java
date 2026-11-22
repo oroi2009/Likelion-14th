@@ -110,7 +110,7 @@ class DomainPersistenceTests {
     void candidateDoesNotNeedAccountAndAnswersReloadRelations() {
         tx(() -> {
             // given
-            AwardCandidate candidate = save(AwardCandidate.create("천성진", Part.BACKEND));
+            AwardCandidate candidate = save(AwardCandidate.create("천성진", CandidatePart.BACKEND));
             Ballot ballot = save(Ballot.create(member(MemberRole.MEMBER), NOW));
             AwardCategory category = category(0);
 
@@ -134,7 +134,7 @@ class DomainPersistenceTests {
             // given
             Ballot ballot = save(Ballot.create(member(MemberRole.MEMBER), NOW));
             AwardCategory category = category(0);
-            AwardCandidate candidate = save(AwardCandidate.create("동료", Part.BACKEND));
+            AwardCandidate candidate = save(AwardCandidate.create("동료", CandidatePart.BACKEND));
             save(BallotAnswer.create(ballot, category, candidate));
 
             // when
@@ -389,7 +389,7 @@ class DomainPersistenceTests {
             // given
             var ballot = save(Ballot.create(member(MemberRole.MEMBER), NOW));
             var category = category(0);
-            var candidate = save(AwardCandidate.create("후보", Part.BACKEND));
+            var candidate = save(AwardCandidate.create("후보", CandidatePart.BACKEND));
             var project = save(Project.create("작품", "소개", "설명", 0));
 
             // when
