@@ -17,7 +17,7 @@ import java.util.Objects;
     @UniqueConstraint(name = "uk_rolling_request", columnNames = {"request_id"})
 }, indexes = {
     @Index(name = "idx_rolling_recipient_created", columnList = "recipient_member_id, created_at, id")
-}, check = @CheckConstraint(constraint = "is_anonymous = true and char_length(trim(body)) between 1 and 300"))
+}, check = @CheckConstraint(constraint = "char_length(trim(body)) between 1 and 500"))
 public class RollingMessage extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -38,8 +38,8 @@ public class RollingMessage extends BaseEntity {
     private Member recipient;
 
     @NotBlank
-    @Size(max = 300)
-    @Column(name = "body", nullable = false, length = 300)
+    @Size(max = 500)
+    @Column(name = "body", nullable = false, length = 500)
     private String body;
 
     @org.hibernate.annotations.ColumnDefault("true")
@@ -50,14 +50,14 @@ public class RollingMessage extends BaseEntity {
     @Column(name = "request_id", nullable = false, length = 36, updatable = false)
     private java.util.UUID requestId;
 
-    public static RollingMessage create(Member sender, Member recipient, String body, java.util.UUID requestId) {
+    public static RollingMessage create(Member sender, Member recipient, String body, boolean anonymous, java.util.UUID requestId) {
         RollingMessage message = new RollingMessage();
         message.senderId = DomainChecks.persisted(sender.getId());
         message.sender = sender;
         message.recipientId = DomainChecks.persisted(recipient.getId());
         message.recipient = recipient;
-        message.body = DomainChecks.text(body, 300, "body");
-        message.anonymous = true;
+        message.body = DomainChecks.text(body, 500, "body");
+        message.anonymous = anonymous;
         message.requestId = Objects.requireNonNull(requestId);
         return message;
     }
