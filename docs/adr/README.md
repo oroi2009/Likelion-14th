@@ -13,6 +13,7 @@
 | [0005](0005-attendance-status-query.md) | 참석 응답 미제출을 정상 조회 상태로 반환 | 채택 |
 | [0006](0006-event-information-in-frontend.md) | 고정 행사 안내를 프론트에서 관리 | 채택 |
 | [0007](0007-award-vote-by-name.md) | 고정 후보 이름을 받아 후보 ID로 투표 저장 | 채택 |
+| [0008](0008-login-code-without-session.md) | 일회용 로그인 코드를 세션 대신 서버 메모리에 보관 | 채택 |
 
 ## 작성 규칙
 
