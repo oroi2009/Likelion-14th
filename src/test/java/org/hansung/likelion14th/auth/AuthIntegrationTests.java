@@ -69,9 +69,9 @@ class AuthIntegrationTests {
     }
     @AfterAll static void stopProvider() { KAKAO.stop(0); }
 
-    @DisplayName("카카오 로그인 후 JWT로 API에 접근하며 임시 세션만으로는 접근할 수 없다")
+    @DisplayName("카카오 로그인 후 세션 쿠키 없이 코드만으로 JWT를 교환하고 로그인 세션은 남기지 않는다")
     @Test
-    void fullKakaoFlowIssuesJwtAndDoesNotAuthenticateBySession() throws Exception {
+    void fullKakaoFlowExchangesCodeWithoutSessionCookie() throws Exception {
         // given: prepare()에서 모의 카카오 서버를 준비한다.
 
         // when
@@ -80,16 +80,11 @@ class AuthIntegrationTests {
 
         // then
         assertThat(location).startsWith("http://localhost:5173/auth/callback?code=").doesNotContain("accessToken", "eyJ");
-        MockHttpSession session = (MockHttpSession) callback.getRequest().getSession(false);
-        // when
-        var sessionOnlyResponse = mvc.perform(get(profilePath()).session(session));
-
-        // then
-        sessionOnlyResponse.andExpect(status().isUnauthorized());
+        assertThat(callback.getRequest().getSession(false)).isNull();
         String code = query(location, "code");
 
         // when
-        var exchangeResponse = exchange(session, code);
+        var exchangeResponse = exchange(code);
 
         // then
         MvcResult exchange = exchangeResponse.andExpect(status().isOk())
@@ -104,11 +99,10 @@ class AuthIntegrationTests {
         // then
         authenticatedResponse.andExpect(status().isOk()).andExpect(jsonPath("$.data.profileCompleted").value(false));
         // when
-        var otherSessionResponse = exchange(new MockHttpSession(), code);
+        var reusedCodeResponse = exchange(code);
 
         // then
-        otherSessionResponse.andExpect(status().isUnauthorized());
-        assertThat(session.isInvalid()).isTrue();
+        reusedCodeResponse.andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("AUTH_401_1"));
         // when
         login();
 
@@ -127,7 +121,7 @@ class AuthIntegrationTests {
 
         // when
         MvcResult callback = login();
-        var loginResponse = exchange((MockHttpSession) callback.getRequest().getSession(false), query(callback.getResponse().getRedirectedUrl(), "code"));
+        var loginResponse = exchange(query(callback.getResponse().getRedirectedUrl(), "code"));
 
         // then
         loginResponse.andExpect(status().isOk()).andExpect(jsonPath("$.data.profileCompleted").value(true))
@@ -264,8 +258,8 @@ class AuthIntegrationTests {
         return mvc.perform(get("/login/oauth2/code/kakao").session((MockHttpSession) start.getRequest().getSession(false))
                 .param("code", "provider-code").param("state", state)).andExpect(status().is3xxRedirection()).andReturn();
     }
-    private org.springframework.test.web.servlet.ResultActions exchange(MockHttpSession session, String code) throws Exception {
-        return mvc.perform(post("/api/auth/exchange").session(session).contentType("application/json")
+    private org.springframework.test.web.servlet.ResultActions exchange(String code) throws Exception {
+        return mvc.perform(post("/api/auth/exchange").contentType("application/json")
                 .content("{\"code\":\"" + code + "\"}"));
     }
     private static String query(String uri, String key) {

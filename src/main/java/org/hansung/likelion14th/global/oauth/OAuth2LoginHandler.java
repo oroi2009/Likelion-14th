@@ -26,15 +26,20 @@ public class OAuth2LoginHandler implements AuthenticationSuccessHandler, Authent
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
                                         Authentication authentication) throws IOException {
-        String code = codes.issue(request.getSession(), Long.valueOf(authentication.getName()));
+        String code = codes.issue(Long.valueOf(authentication.getName()));
+        invalidateSession(request);
         redirect(response, "code", code);
     }
     @Override
     public void onAuthenticationFailure(HttpServletRequest request, HttpServletResponse response,
                                         AuthenticationException exception) throws IOException {
+        invalidateSession(request);
+        redirect(response, "error", "KAKAO_LOGIN_FAILED");
+    }
+    // 인가 요청 보관용 임시 세션은 카카오 콜백 처리 후 필요 없다.
+    private void invalidateSession(HttpServletRequest request) {
         var session = request.getSession(false);
         if (session != null) session.invalidate();
-        redirect(response, "error", "KAKAO_LOGIN_FAILED");
     }
     private void redirect(HttpServletResponse response, String key, String value) throws IOException {
         response.setHeader("Cache-Control", "no-store");

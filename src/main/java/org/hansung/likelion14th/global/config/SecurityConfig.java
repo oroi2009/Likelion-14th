@@ -37,7 +37,7 @@ public class SecurityConfig {
                         .addCustomConverter(new FormHttpMessageConverter())
                         .addCustomConverter(new OAuth2AccessTokenResponseHttpMessageConverter())).defaultStatusHandler(new OAuth2ErrorResponseErrorHandler()).build());
         http.cors(Customizer.withDefaults())
-                // 일반 API는 쿠키 인증을 하지 않는다. 교환 API는 세션 + 일회용 비밀 코드가 모두 필요하다.
+                // 쿠키로 인증하는 API가 없다. 교환 API도 쿠키 없이 일회용 비밀 코드만 받는다.
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .securityContext(context -> context.securityContextRepository(new NullSecurityContextRepository()))

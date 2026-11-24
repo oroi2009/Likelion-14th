@@ -5,58 +5,55 @@ import org.hansung.likelion14th.global.oauth.LoginCodeStore;
 import org.hansung.likelion14th.global.exception.BaseException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.DisplayName;
-import org.springframework.mock.web.MockHttpSession;
 import static org.assertj.core.api.Assertions.*;
 
 class LoginCodeStoreTests {
-    private final Instant now = Instant.parse("2026-11-17T00:00:00Z");
-    private final LoginCodeStore codes = new LoginCodeStore(Clock.fixed(now, ZoneOffset.UTC));
-    @DisplayName("로그인 코드는 발급받은 세션에서 한 번만 교환할 수 있다")
+    private Instant now = Instant.parse("2026-11-17T00:00:00Z");
+    private final LoginCodeStore codes = new LoginCodeStore(new Clock() {
+        @Override public ZoneId getZone() { return ZoneOffset.UTC; }
+        @Override public Clock withZone(ZoneId zone) { return this; }
+        @Override public Instant instant() { return now; }
+    });
+    @DisplayName("로그인 코드는 세션 없이 한 번만 교환할 수 있다")
     @Test
-    void boundToSessionAndSingleUse() {
+    void singleUseWithoutSession() {
         // given
-        var session = new MockHttpSession();
-        String code = codes.issue(session, 1L);
+        String code = codes.issue(1L);
 
         // when
-        Throwable wrongSession = catchThrowable(() -> codes.consume(new MockHttpSession(), code));
-        Throwable wrongCode = catchThrowable(() -> codes.consume(session, "wrong"));
-        Long userId = codes.consume(session, code);
-        Throwable reusedCode = catchThrowable(() -> codes.consume(session, code));
+        Throwable wrongCode = catchThrowable(() -> codes.consume("wrong"));
+        Long userId = codes.consume(code);
+        Throwable reusedCode = catchThrowable(() -> codes.consume(code));
 
         // then
-        assertThat(wrongSession).isInstanceOf(BaseException.class);
         assertThat(wrongCode).isInstanceOf(BaseException.class);
         assertThat(userId).isEqualTo(1L);
         assertThat(reusedCode).isInstanceOf(BaseException.class);
     }
-    @DisplayName("로그인 코드는 5분 직전까지 교환할 수 있고 세션이 먼저 만료되지 않는다")
+    @DisplayName("로그인 코드는 5분 직전까지 교환할 수 있다")
     @Test
     void acceptsCodeBeforeFiveMinutes() {
-        // given
-        var session = new MockHttpSession();
-        String code = codes.issue(session, 1L);
-        int sessionTimeout = session.getMaxInactiveInterval();
-        var later = new LoginCodeStore(Clock.fixed(now.plusSeconds(299), ZoneOffset.UTC));
+        // given: 다른 코드 발급 시 만료 코드 정리가 유효한 코드를 지우지 않아야 한다.
+        String code = codes.issue(1L);
+        now = now.plusSeconds(299);
+        codes.issue(2L);
 
         // when
-        Long userId = later.consume(session, code);
+        Long userId = codes.consume(code);
 
         // then
         assertThat(userId).isEqualTo(1L);
-        assertThat(sessionTimeout).isGreaterThan(300);
     }
 
     @DisplayName("로그인 코드는 발급 후 5분이 되면 만료된다")
     @Test
     void expiresAtFiveMinutes() {
         // given
-        var session = new MockHttpSession();
-        String code = codes.issue(session, 1L);
-        var later = new LoginCodeStore(Clock.fixed(now.plusSeconds(300), ZoneOffset.UTC));
+        String code = codes.issue(1L);
+        now = now.plusSeconds(300);
 
         // when
-        Throwable error = catchThrowable(() -> later.consume(session, code));
+        Throwable error = catchThrowable(() -> codes.consume(code));
 
         // then
         assertThat(error).isInstanceOf(BaseException.class);
@@ -65,14 +62,13 @@ class LoginCodeStoreTests {
     @Test
     void onlyOneConcurrentExchangeSucceeds() throws Exception {
         // given
-        var session = new MockHttpSession();
-        String code = codes.issue(session, 1L);
+        String code = codes.issue(1L);
         try (var pool = Executors.newFixedThreadPool(2)) {
             var start = new CountDownLatch(1);
             Callable<Boolean> task = () -> {
                 start.await();
                 try {
-                    codes.consume(session, code);
+                    codes.consume(code);
                     return true;
                 } catch (BaseException e) {
                     return false;
