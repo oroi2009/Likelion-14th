@@ -1,6 +1,5 @@
 package org.hansung.likelion14th.domain.auth.controller;
 
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -29,9 +28,9 @@ public class AuthController {
 
     @PostMapping("/exchange")
     public SuccessResponse<LoginResponse> exchange(@Valid @RequestBody ExchangeRequest body,
-            HttpServletRequest request, HttpServletResponse response) {
+            HttpServletResponse response) {
         response.setHeader("Cache-Control", "no-store");
-        Long userId = codes.consume(request.getSession(false), body.code());
+        Long userId = codes.consume(body.code());
         if (!users.existsById(userId)) throw new TokenInvalidException();
         ProfileResponse profile = profiles.get(userId);
         String accessToken = tokens.createAccessToken(userId);
