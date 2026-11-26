@@ -14,6 +14,7 @@
 | [0006](0006-event-information-in-frontend.md) | 고정 행사 안내를 프론트에서 관리 | 채택 |
 | [0007](0007-award-vote-by-name.md) | 고정 후보 이름을 받아 후보 ID로 투표 저장 | 채택 |
 | [0008](0008-login-code-without-session.md) | 일회용 로그인 코드를 세션 대신 서버 메모리에 보관 | 채택 |
+| [0009](0009-monitoring-over-ssh.md) | 운영 지표를 SSH 터널로 연결한 로컬 모니터링 도구에서 수집 | 채택 |
 
 ## 작성 규칙
 
