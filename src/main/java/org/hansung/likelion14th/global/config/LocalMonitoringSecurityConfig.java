@@ -22,7 +22,8 @@ public class LocalMonitoringSecurityConfig {
                         .requestMatchers(
                                 "/actuator/health",
                                 "/actuator/metrics",
-                                "/actuator/metrics/**"
+                                "/actuator/metrics/**",
+                                "/actuator/prometheus"
                         ).permitAll()
                         .anyRequest().denyAll()
                 )
