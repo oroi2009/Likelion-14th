@@ -14,6 +14,7 @@ env:
 
 jobs:
   deploy:
+    if: github.event.workflow_run.conclusion == 'success'
     name: Deploy to Server
     runs-on: ubuntu-latest
     steps:
@@ -38,6 +39,8 @@ jobs:
             docker rm likelion || true
             docker run -d --name likelion \
               --env-file /home/${{ secrets.SERVER_USER }}/.env \
+              -e SPRING_PROFILES_ACTIVE=monitoring-prod \
+              -p 127.0.0.1:9091:9091 \
               -p 8080:8080 \
               ${{ env.IMAGE }}:latest
             

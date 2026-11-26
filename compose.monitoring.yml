@@ -1,0 +1,56 @@
+# Run on your Mac: collect EC2 metrics through an SSH tunnel.
+# Keep existing volume names to preserve dashboards and collected metrics.
+services:
+  prometheus:
+    # Pin a tested version before using this configuration for production.
+    image: prom/prometheus:latest
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-local-data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=3d"
+
+  grafana:
+    # Pin a tested version before using this configuration for production.
+    image: grafana/grafana:latest
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - grafana-local-data:/var/lib/grafana
+
+  ssh-tunnel:
+    build: ./monitoring/ssh
+    restart: unless-stopped
+    volumes:
+      - ${MONITORING_SSH_KEY:?Set the absolute SSH key path}:/run/ssh/key:ro
+      - ${MONITORING_KNOWN_HOSTS:?Set the verified known_hosts path}:/run/ssh/known_hosts:ro
+    command:
+      - -N
+      - -T
+      - -i
+      - /run/ssh/key
+      - -o
+      - IdentitiesOnly=yes
+      - -o
+      - BatchMode=yes
+      - -o
+      - StrictHostKeyChecking=yes
+      - -o
+      - UserKnownHostsFile=/run/ssh/known_hosts
+      - -o
+      - ExitOnForwardFailure=yes
+      - -o
+      - ServerAliveInterval=30
+      - -o
+      - ServerAliveCountMax=3
+      - -L
+      - 0.0.0.0:19091:127.0.0.1:9091
+      - ${MONITORING_SSH_TARGET:?Set user@EC2-host}
+
+volumes:
+  prometheus-local-data:
+  grafana-local-data:
