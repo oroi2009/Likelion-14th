@@ -52,3 +52,29 @@ dependencies {
 tasks.named('test') {
 	useJUnitPlatform()
 }
+
+// Local-only data tools are excluded from the production JAR and normal startup.
+sourceSets {
+    loadtest {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+
+tasks.register('loadtestData', JavaExec) {
+    group = 'verification'
+    description = 'Isolated MySQL fixtures: export, prepare, init, seed, verify, run'
+    dependsOn tasks.named('bootJar'), tasks.named('loadtestClasses')
+    classpath = sourceSets.loadtest.runtimeClasspath
+    mainClass = 'org.hansung.likelion14th.loadtest.LoadTestDataTool'
+    // Prevent inherited production Spring/Java environment overrides in the tool.
+    environment = System.getenv().findAll { key, value -> key in ['PATH', 'HOME', 'JAVA_HOME', 'LANG', 'TMPDIR'] }
+}
+
+tasks.register('loadtestTail', JavaExec) {
+    group = 'verification'
+    description = 'Tail-latency report: join Tomcat access log with JFR events (args: run directory)'
+    dependsOn tasks.named('loadtestClasses')
+    classpath = sourceSets.loadtest.runtimeClasspath
+    mainClass = 'org.hansung.likelion14th.loadtest.TailLatencyReport'
+}
