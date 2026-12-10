@@ -39,7 +39,7 @@ public final class LoadTestDataTool {
     private static final List<String> CATALOGS = List.of("projects", "project_images", "award_categories", "award_candidates");
 
     public static void main(String[] args) throws Exception {
-        if (args.length < 1) throw new IllegalArgumentException("Choose: export, prepare, init, seed, verify, run");
+        if (args.length < 1) throw new IllegalArgumentException("Choose: export, prepare, init, seed, verify, run, reset-writes, check-writes");
         if (args.length > 1) {
             require("run".equals(args[0]), "Experiment overrides are only allowed with run");
             for (int i = 1; i < args.length; i++) EXPERIMENT_ARGS.add(experimentArg(args[i]));
@@ -61,6 +61,8 @@ public final class LoadTestDataTool {
             }
             case "seed" -> { seed(); verify(); }
             case "verify" -> verify();
+            case "reset-writes" -> resetWrites();
+            case "check-writes" -> checkWrites();
             case "run" -> {
                 var app = startApp("validate");
                 Runtime.getRuntime().addShutdownHook(new Thread(() -> stopApp(app)));
@@ -211,6 +213,46 @@ public final class LoadTestDataTool {
             } catch (Exception e) { db.rollback(); throw e; }
         }
         System.out.println("Fixture transaction committed to isolated test DB only.");
+    }
+
+    /** 쓰기 실험 결과만 지운다. 시드 데이터(회원·카탈로그·메시지 1~800)는 그대로 두고, 전용 테스트 DB에서만 실행된다. */
+    private static void resetWrites() throws Exception {
+        try (var db = target()) {
+            db.setAutoCommit(false);
+            var deleted = new LinkedHashMap<String, Integer>();
+            try (var s = db.createStatement()) {
+                deleted.put("ballot_answers", s.executeUpdate("DELETE FROM ballot_answers"));
+                deleted.put("ballots", s.executeUpdate("DELETE FROM ballots"));
+                deleted.put("project_votes", s.executeUpdate("DELETE FROM project_votes"));
+                deleted.put("ob_responses", s.executeUpdate("DELETE FROM ob_responses"));
+                deleted.put("rolling_messages (id > 800)", s.executeUpdate("DELETE FROM rolling_messages WHERE id > 800"));
+                db.commit();
+            } catch (Exception e) { db.rollback(); throw e; }
+            System.out.println("Deleted from isolated test DB: " + deleted);
+            for (var table : List.of("users", "members", "award_categories", "award_candidates", "rolling_messages", "ballots", "ballot_answers"))
+                System.out.println("  " + table + " = " + count(db, "SELECT COUNT(*) FROM `" + table + "`"));
+            require(count(db, "SELECT COUNT(*) FROM rolling_messages") == 800, "Seed messages changed; reseed needed");
+        }
+    }
+
+    /** 투표 정합성: 제출 수, 답변 수, 투표지마다 7개 답변, 중복·고아·자격 없는 투표 여부. */
+    private static void checkWrites() throws Exception {
+        var checks = new LinkedHashMap<String, String>();
+        checks.put("ballots", "SELECT COUNT(*) FROM ballots");
+        checks.put("ballot_answers", "SELECT COUNT(*) FROM ballot_answers");
+        checks.put("distinct voters", "SELECT COUNT(DISTINCT voter_member_id) FROM ballots");
+        checks.put("ballots without exactly 7 answers",
+                "SELECT COUNT(*) FROM ballots b WHERE (SELECT COUNT(*) FROM ballot_answers a WHERE a.ballot_id=b.id) <> 7");
+        checks.put("answers without ballot", "SELECT COUNT(*) FROM ballot_answers a LEFT JOIN ballots b ON a.ballot_id=b.id WHERE b.id IS NULL");
+        checks.put("ballots with duplicate category",
+                "SELECT COUNT(*) FROM (SELECT ballot_id FROM ballot_answers GROUP BY ballot_id HAVING COUNT(DISTINCT category_id) <> COUNT(*)) x");
+        checks.put("ballots by ineligible (OB) members",
+                "SELECT COUNT(*) FROM ballots b JOIN members m ON m.id=b.voter_member_id WHERE m.role='OB'");
+        checks.put("open transactions", "SELECT COUNT(*) FROM information_schema.innodb_trx");
+        try (var db = target()) {
+            db.setReadOnly(true);
+            for (var c : checks.entrySet()) System.out.println(c.getKey() + " = " + count(db, c.getValue()));
+        }
     }
 
     private static void verify() throws Exception {

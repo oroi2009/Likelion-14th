@@ -77,4 +77,6 @@ tasks.register('loadtestTail', JavaExec) {
     dependsOn tasks.named('loadtestClasses')
     classpath = sourceSets.loadtest.runtimeClasspath
     mainClass = 'org.hansung.likelion14th.loadtest.TailLatencyReport'
+    // 앞부분 워밍업 요청 수 (기본 18). 집중 제출 실험처럼 워밍업이 없으면 -Pwarmup=0
+    if (project.hasProperty('warmup')) systemProperty 'warmup', project.property('warmup')
 }
