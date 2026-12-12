@@ -235,7 +235,7 @@ public final class LoadTestDataTool {
         }
     }
 
-    /** 투표 정합성: 제출 수, 답변 수, 투표지마다 7개 답변, 중복·고아·자격 없는 투표 여부. */
+    /** 쓰기 정합성: 투표(제출·답변·중복·고아·자격)와 시드 이후 추가된 롤링페이퍼 메시지. */
     private static void checkWrites() throws Exception {
         var checks = new LinkedHashMap<String, String>();
         checks.put("ballots", "SELECT COUNT(*) FROM ballots");
@@ -248,6 +248,11 @@ public final class LoadTestDataTool {
                 "SELECT COUNT(*) FROM (SELECT ballot_id FROM ballot_answers GROUP BY ballot_id HAVING COUNT(DISTINCT category_id) <> COUNT(*)) x");
         checks.put("ballots by ineligible (OB) members",
                 "SELECT COUNT(*) FROM ballots b JOIN members m ON m.id=b.voter_member_id WHERE m.role='OB'");
+        // 롤링페이퍼: 시드(id 1~800) 이후에 추가된 메시지만 본다
+        checks.put("messages added", "SELECT COUNT(*) FROM rolling_messages WHERE id > 800");
+        checks.put("distinct requestIds added", "SELECT COUNT(DISTINCT request_id) FROM rolling_messages WHERE id > 800");
+        checks.put("added self messages", "SELECT COUNT(*) FROM rolling_messages WHERE id > 800 AND sender_member_id = recipient_member_id");
+        checks.put("added messages to member 1", "SELECT COUNT(*) FROM rolling_messages WHERE id > 800 AND recipient_member_id = 1");
         checks.put("open transactions", "SELECT COUNT(*) FROM information_schema.innodb_trx");
         try (var db = target()) {
             db.setReadOnly(true);
