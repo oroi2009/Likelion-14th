@@ -1,0 +1,127 @@
+# 실험 05 원본 요약: 시나리오 × 3회 (+ 첫 실행). rolling-message-burst.sh 출력
+== same (runs/rolling-same-20261210-190307)
+  group=A status=201 count=30
+  201 응답의 messageId 종류: 1
+  201 응답의 sentAt 종류:    1
+  409 응답에 messageId가 담긴 수: 0
+  409 code: 
+   http_req_duration..............: min=40.01ms avg=56.95ms med=54.33ms p(90)=67.84ms p(95)=68.21ms p(99)=68.36ms max=68.38ms
+  k6_exit=0
+  DB messages added = 1
+  MySQL INSERT 10 (저장 1, UNIQUE에 막힘 9) / ROLLBACK 9 / 행 잠금 대기 9 / 교착 0
+== conflict (runs/rolling-conflict-20261210-190310)
+  group=A status=409 count=15
+  group=B status=201 count=15
+  201 응답의 messageId 종류: 1
+  201 응답의 sentAt 종류:    1
+  409 응답에 messageId가 담긴 수: 0
+  409 code:  15 ROLLING_409_1 
+   http_req_duration..............: min=18.46ms avg=32.99ms med=34.22ms p(90)=39.71ms p(95)=39.82ms p(99)=39.99ms max=40.04ms
+  k6_exit=0
+  DB messages added = 1
+  MySQL INSERT 8 (저장 1, UNIQUE에 막힘 7) / ROLLBACK 22 / 행 잠금 대기 7 / 교착 0
+== foreign (runs/rolling-foreign-20261210-190312)
+  status=201 count=1 (보낸 사람 모두 다름)
+  status=409 count=29 (보낸 사람 모두 다름)
+  201 응답의 messageId 종류: 1
+  201 응답의 sentAt 종류:    1
+  409 응답에 messageId가 담긴 수: 0
+  409 code:  29 ROLLING_409_1 
+   http_req_duration..............: min=60.82ms avg=81.69ms med=82.88ms p(90)=95.8ms p(95)=96.12ms p(99)=96.16ms max=96.17ms
+  k6_exit=0
+  DB messages added = 1
+  MySQL INSERT 5 (저장 1, UNIQUE에 막힘 4) / ROLLBACK 33 / 행 잠금 대기 3 / 교착 0
+== hot (runs/rolling-hot-20261210-190315)
+  group=hot status=201 count=330
+  201 응답의 messageId 종류: 330
+  201 응답의 sentAt 종류:    316
+  409 응답에 messageId가 담긴 수: 0
+  409 code: 
+   http_req_duration..............: min=62.19ms avg=364.98ms med=384.17ms p(90)=566.22ms p(95)=584.34ms p(99)=595.61ms max=606.07ms
+  k6_exit=0
+  DB messages added = 330
+  MySQL INSERT 330 (저장 330, UNIQUE에 막힘 0) / ROLLBACK 0 / 행 잠금 대기 0 / 교착 0
+== same (runs/rolling-same-20261210-190318)
+  group=A status=201 count=30
+  201 응답의 messageId 종류: 1
+  201 응답의 sentAt 종류:    1
+  409 응답에 messageId가 담긴 수: 0
+  409 code: 
+   http_req_duration..............: min=18.88ms avg=31.63ms med=32ms p(90)=38.52ms p(95)=38.7ms p(99)=38.99ms max=39.08ms
+  k6_exit=0
+  DB messages added = 1
+  MySQL INSERT 7 (저장 1, UNIQUE에 막힘 6) / ROLLBACK 6 / 행 잠금 대기 6 / 교착 0
+== conflict (runs/rolling-conflict-20261210-190320)
+  group=A status=201 count=15
+  group=B status=409 count=15
+  201 응답의 messageId 종류: 1
+  201 응답의 sentAt 종류:    1
+  409 응답에 messageId가 담긴 수: 0
+  409 code:  15 ROLLING_409_1 
+   http_req_duration..............: min=18.54ms avg=33.54ms med=33.61ms p(90)=41.54ms p(95)=41.86ms p(99)=42.36ms max=42.47ms
+  k6_exit=0
+  DB messages added = 1
+  MySQL INSERT 8 (저장 1, UNIQUE에 막힘 7) / ROLLBACK 22 / 행 잠금 대기 6 / 교착 0
+== foreign (runs/rolling-foreign-20261210-190322)
+  status=201 count=1 (보낸 사람 모두 다름)
+  status=409 count=29 (보낸 사람 모두 다름)
+  201 응답의 messageId 종류: 1
+  201 응답의 sentAt 종류:    1
+  409 응답에 messageId가 담긴 수: 0
+  409 code:  29 ROLLING_409_1 
+   http_req_duration..............: min=18.42ms avg=35.42ms med=34.6ms p(90)=46.27ms p(95)=46.53ms p(99)=47.58ms max=47.94ms
+  k6_exit=0
+  DB messages added = 1
+  MySQL INSERT 7 (저장 1, UNIQUE에 막힘 6) / ROLLBACK 35 / 행 잠금 대기 6 / 교착 0
+== hot (runs/rolling-hot-20261210-190325)
+  group=hot status=201 count=330
+  201 응답의 messageId 종류: 330
+  201 응답의 sentAt 종류:    322
+  409 응답에 messageId가 담긴 수: 0
+  409 code: 
+   http_req_duration..............: min=80.23ms avg=531.27ms med=583.21ms p(90)=816.72ms p(95)=831.99ms p(99)=853.81ms max=859.58ms
+  k6_exit=0
+  DB messages added = 330
+  MySQL INSERT 330 (저장 330, UNIQUE에 막힘 0) / ROLLBACK 0 / 행 잠금 대기 0 / 교착 0
+== same (runs/rolling-same-20261210-190328)
+  group=A status=201 count=30
+  201 응답의 messageId 종류: 1
+  201 응답의 sentAt 종류:    1
+  409 응답에 messageId가 담긴 수: 0
+  409 code: 
+   http_req_duration..............: min=35.55ms avg=50.6ms med=49.97ms p(90)=60.93ms p(95)=61.06ms p(99)=61.21ms max=61.24ms
+  k6_exit=0
+  DB messages added = 1
+  MySQL INSERT 10 (저장 1, UNIQUE에 막힘 9) / ROLLBACK 9 / 행 잠금 대기 9 / 교착 0
+== conflict (runs/rolling-conflict-20261210-190331)
+  group=A status=409 count=15
+  group=B status=201 count=15
+  201 응답의 messageId 종류: 1
+  201 응답의 sentAt 종류:    1
+  409 응답에 messageId가 담긴 수: 0
+  409 code:  15 ROLLING_409_1 
+   http_req_duration..............: min=19.19ms avg=34.29ms med=33.86ms p(90)=41.4ms p(95)=42.06ms p(99)=42.2ms max=42.22ms
+  k6_exit=0
+  DB messages added = 1
+  MySQL INSERT 9 (저장 1, UNIQUE에 막힘 8) / ROLLBACK 23 / 행 잠금 대기 8 / 교착 0
+== foreign (runs/rolling-foreign-20261210-190333)
+  status=201 count=1 (보낸 사람 모두 다름)
+  status=409 count=29 (보낸 사람 모두 다름)
+  201 응답의 messageId 종류: 1
+  201 응답의 sentAt 종류:    1
+  409 응답에 messageId가 담긴 수: 0
+  409 code:  29 ROLLING_409_1 
+   http_req_duration..............: min=20.16ms avg=35.42ms med=35.86ms p(90)=42.79ms p(95)=43.16ms p(99)=43.24ms max=43.25ms
+  k6_exit=0
+  DB messages added = 1
+  MySQL INSERT 6 (저장 1, UNIQUE에 막힘 5) / ROLLBACK 34 / 행 잠금 대기 5 / 교착 0
+== hot (runs/rolling-hot-20261210-190335)
+  group=hot status=201 count=330
+  201 응답의 messageId 종류: 330
+  201 응답의 sentAt 종류:    328
+  409 응답에 messageId가 담긴 수: 0
+  409 code: 
+   http_req_duration..............: min=27.27ms avg=257.77ms med=271.06ms p(90)=386.11ms p(95)=391.71ms p(99)=408.66ms max=431.26ms
+  k6_exit=0
+  DB messages added = 330
+  MySQL INSERT 330 (저장 330, UNIQUE에 막힘 0) / ROLLBACK 0 / 행 잠금 대기 0 / 교착 0
