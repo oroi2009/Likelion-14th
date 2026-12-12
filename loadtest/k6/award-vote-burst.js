@@ -4,6 +4,7 @@
 //   MODE=distinct  k6 run loadtest/k6/award-vote-burst.js   # 14기 34계정이 한 번씩 동시에 제출
 //   MODE=duplicate k6 run loadtest/k6/award-vote-burst.js   # 한 계정이 100번 동시에 제출 (COPIES로 조절)
 //   MODE=storm     k6 run loadtest/k6/award-vote-burst.js   # 34계정 × COPIES(기본 5)번 동시에 제출
+//   MODE=distinct MEMBERS=5,10 k6 run ...                    # 지정한 회원만 동시에 제출
 //
 // 기대: distinct → 201×34 / duplicate → 201×1, 409×나머지 / storm → 201×34, 409×나머지. 5xx·기타 0.
 import http from 'k6/http';
@@ -14,8 +15,10 @@ const accounts = JSON.parse(open('../../.local/loadtest/accounts.json'));
 const gen14 = accounts.slice(0, 34);
 const MODE = __ENV.MODE || 'distinct';
 const COPIES = Number(__ENV.COPIES || (MODE === 'duplicate' ? 100 : 5));
+// distinct에서 일부 회원만 보낼 때: MEMBERS=5,10,15 (롤백 검증 후 재제출 등)
+const ONLY = __ENV.MEMBERS ? __ENV.MEMBERS.split(',').map(Number) : null;
 
-const VUS = { distinct: 34, duplicate: COPIES, storm: 34 * COPIES }[MODE];
+const VUS = { distinct: ONLY ? ONLY.length : 34, duplicate: COPIES, storm: 34 * COPIES }[MODE];
 if (!VUS) throw new Error(`unknown MODE ${MODE}`);
 
 const created = new Counter('vote_201');
@@ -34,7 +37,9 @@ export const options = {
 
 // 어떤 VU가 어떤 계정으로 보낼지: duplicate는 모두 첫 계정, 나머지는 34계정에 고르게.
 function accountFor(vu) {
-  return MODE === 'duplicate' ? gen14[0] : gen14[(vu - 1) % gen14.length];
+  if (MODE === 'duplicate') return gen14[0];
+  if (ONLY) return gen14[ONLY[vu - 1] - 1]; // memberId n → accounts[n-1]
+  return gen14[(vu - 1) % gen14.length];
 }
 
 // 계정마다 다른 후보를 고른다. 7개 부문을 중복 없이 모두 채운다.

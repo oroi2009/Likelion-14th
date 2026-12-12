@@ -39,7 +39,7 @@ public final class LoadTestDataTool {
     private static final List<String> CATALOGS = List.of("projects", "project_images", "award_categories", "award_candidates");
 
     public static void main(String[] args) throws Exception {
-        if (args.length < 1) throw new IllegalArgumentException("Choose: export, prepare, init, seed, verify, run, reset-writes, check-writes");
+        if (args.length < 1) throw new IllegalArgumentException("Choose: export, prepare, init, seed, verify, run, reset-writes, check-writes, fault-on, fault-off");
         if (args.length > 1) {
             require("run".equals(args[0]), "Experiment overrides are only allowed with run");
             for (int i = 1; i < args.length; i++) EXPERIMENT_ARGS.add(experimentArg(args[i]));
@@ -63,6 +63,8 @@ public final class LoadTestDataTool {
             case "verify" -> verify();
             case "reset-writes" -> resetWrites();
             case "check-writes" -> checkWrites();
+            case "fault-on" -> faultOn();
+            case "fault-off" -> faultOff();
             case "run" -> {
                 var app = startApp("validate");
                 Runtime.getRuntime().addShutdownHook(new Thread(() -> stopApp(app)));
@@ -235,6 +237,33 @@ public final class LoadTestDataTool {
         }
     }
 
+    private static final String FAULT_TRIGGER = "loadtest_fault_answer";
+    /** 장애 주입 대상: memberId가 5의 배수인 14기 회원(5·10·15·20·25·30). 이들의 7번째 답변 저장을 DB가 거절한다. */
+    static final List<Integer> FAULT_MEMBERS = List.of(5, 10, 15, 20, 25, 30);
+
+    /**
+     * 롤백 검증용 장애 주입. 테스트 DB에만 트리거를 만든다.
+     * 투표지와 답변 6개는 저장된 뒤 7번째 답변에서 실패하므로, 트랜잭션이 전부 되돌아가는지 볼 수 있다.
+     */
+    private static void faultOn() throws Exception {
+        try (var db = target(); var s = db.createStatement()) {
+            s.execute("DROP TRIGGER IF EXISTS " + FAULT_TRIGGER);
+            s.execute("CREATE TRIGGER " + FAULT_TRIGGER + " BEFORE INSERT ON ballot_answers FOR EACH ROW "
+                    + "BEGIN IF NEW.category_id = 7 AND (SELECT voter_member_id FROM ballots WHERE id = NEW.ballot_id) % 5 = 0 THEN "
+                    + "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'loadtest injected failure'; END IF; END");
+        }
+        System.out.println("Fault trigger ON in isolated test DB: 7th answer fails for members " + FAULT_MEMBERS);
+    }
+
+    private static void faultOff() throws Exception {
+        try (var db = target(); var s = db.createStatement()) {
+            s.execute("DROP TRIGGER IF EXISTS " + FAULT_TRIGGER);
+            require(count(db, "SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema=DATABASE()") == 0,
+                    "Unexpected trigger remains in test DB");
+        }
+        System.out.println("Fault trigger OFF. No triggers remain in test DB.");
+    }
+
     /** 쓰기 정합성: 투표(제출·답변·중복·고아·자격)와 시드 이후 추가된 롤링페이퍼 메시지. */
     private static void checkWrites() throws Exception {
         var checks = new LinkedHashMap<String, String>();
@@ -254,6 +283,7 @@ public final class LoadTestDataTool {
         checks.put("added self messages", "SELECT COUNT(*) FROM rolling_messages WHERE id > 800 AND sender_member_id = recipient_member_id");
         checks.put("added messages to member 1", "SELECT COUNT(*) FROM rolling_messages WHERE id > 800 AND recipient_member_id = 1");
         checks.put("open transactions", "SELECT COUNT(*) FROM information_schema.innodb_trx");
+        checks.put("injected fault triggers", "SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema=DATABASE() AND trigger_name='" + FAULT_TRIGGER + "'");
         try (var db = target()) {
             db.setReadOnly(true);
             for (var c : checks.entrySet()) System.out.println(c.getKey() + " = " + count(db, c.getValue()));
