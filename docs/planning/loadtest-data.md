@@ -72,6 +72,9 @@ sh gradlew loadtestData --args=init
 sh gradlew loadtestData --args=reset-writes
 # 투표 정합성: 건수, 투표지당 답변 7개, 고아 답변, OB 투표, 열린 트랜잭션
 sh gradlew loadtestData --args=check-writes
+# 롤백 검증용 장애 주입: memberId 5의 배수 회원의 7번째 답변 저장을 테스트 DB 트리거로 실패시킨다. 끝나면 반드시 off
+sh gradlew loadtestData --args=fault-on
+sh gradlew loadtestData --args=fault-off
 ```
 스키마 생성은 끝났지만 삽입이 실패해 **모든 테이블이 빈 상태**라면 `--args=seed`로 재시도한다.
 `seed`도 대상 테이블 중 하나라도 데이터가 있으면 중단한다. 기존 데이터를 덮어쓰거나 추가로 쌓지 않는다.
