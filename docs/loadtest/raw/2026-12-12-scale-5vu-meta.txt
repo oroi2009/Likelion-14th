@@ -1,0 +1,5 @@
+vus=5 duration=3m script=loadtest/k6/read-smoke.js jfr=off
+started=2026-12-12T17:06:47+0900
+commit=b3e76eb dirty_files=0
+app_args=--spring.jpa.hibernate.ddl-auto=validate 
+finished=2026-12-12T17:09:50+0900 k6_exit=0 requests_logged=1758
