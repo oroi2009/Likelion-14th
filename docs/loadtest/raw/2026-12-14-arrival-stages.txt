@@ -1,0 +1,34 @@
+실험 08 단계별 요약 (서버 접근 로그 + 2초 샘플). 각 단계의 유지 구간(RAMP 10초 뒤 50초)만 집계.
+지연은 서버 접근 로그 기준(ms, Tomcat 스레드가 요청을 잡은 뒤부터). CPU는 ps/docker stats %(100% = 코어 1개).
+act/pend = HikariCP active / pending 평균(최대). threads = JVM live threads 최대.
+
+== 1차: pool 10, RATES=100,200,400,800,1200,1600 (2026-12-14 13:46)
+target served/s  p50   p95   p99  non200 | app_cpu mysql_cpu k6_cpu  act  pend(max) threads
+   100      100    4.8     8    13      0 |    42%      6%     5%   0.4     0(0) 43
+   200      200    4.3     6    11      0 |    41%     10%     9%   1.3     0(10) 54
+   400      400    3.8     6    10      0 |    44%     21%    11%   2.1     0(0) 68
+   800      799    4.2    11    93      0 |    58%     50%    18%   6.2     5(124) 172
+  1200     1139  168.6   269   348      0 |    98%    120%    31%  10.0   190(190) 234
+  1600     1209  158.1   247   338      0 |    93%    117%    28%  10.0   190(190) 234
+  k6: http_reqs 224705, failed 0, dropped_iterations 26444, vus_max 1500 도달
+      http_req_duration med=1.14s p95=1.44s p99=1.68s max=2.26s (전체 구간)
+
+== 2차: pool 10, RATES=800,1200,1600,2000 (2026-12-14 13:54)
+target served/s  p50   p95   p99  non200 | app_cpu mysql_cpu k6_cpu  act  pend(max) threads
+   800      799    4.6    13    46      0 |    91%     55%    18%   6.8     3(57) 153
+  1200     1192   47.9   214   275      0 |    96%    114%    28%   9.7    89(190) 234
+  1600     1207  158.7   251   347      0 |    99%    118%    33%   9.8   190(190) 234
+  2000     1216  158.5   246   311      0 |    96%    118%    33%  10.0   190(190) 234
+  전체: borrows=523266 hold avg=3.82ms acquire avg=51.6ms
+  k6: http_reqs 261633, failed 0, dropped_iterations 65517, vus_max 1500 도달
+      http_req_duration med=1.09s p95=1.31s p99=1.52s max=2.16s (전체 구간)
+
+== 3차: pool 20, RATES=800,1200,1600,2000 (2026-12-14 13:58)
+target served/s  p50   p95   p99  non200 | app_cpu mysql_cpu k6_cpu  act  pend(max) threads
+   800      799    4.5    11    23      0 |    89%     54%    18%   7.7     1(37) 98
+  1200     1197    7.2    33   101      0 |    97%    117%    26%  16.6    10(122) 208
+  1600     1586   56.4   179   263      0 |   111%    177%    35%  19.7    93(180) 234
+  2000     1557  122.8   230   320      0 |   118%    178%    37%  20.0   180(180) 234
+  전체: borrows=607880 hold avg=5.24ms acquire avg=25.8ms
+  k6: http_reqs 303940, failed 0, dropped_iterations 23208, vus_max 1500 도달
+      http_req_duration med=32.9ms p95=1.00s p99=1.13s max=1.53s (전체 구간)

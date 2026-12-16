@@ -1,0 +1,6 @@
+app_args=--spring.jpa.hibernate.ddl-auto=validate --spring.datasource.hikari.maximum-pool-size=20 
+commit=5102f2e started=2026-12-14T13:58:56+0900
+hikari_before hikaricp_connections_acquire_seconds_count 2 hikaricp_connections_acquire_seconds_sum 0.001 hikaricp_connections_usage_seconds_count 2 hikaricp_connections_usage_seconds_sum 0.003 
+k6 start 1797224336
+k6 end 1797224608
+hikari_after hikaricp_connections_acquire_seconds_count 607882 hikaricp_connections_acquire_seconds_sum 15694.561 hikaricp_connections_usage_seconds_count 607882 hikaricp_connections_usage_seconds_sum 3186.409 
