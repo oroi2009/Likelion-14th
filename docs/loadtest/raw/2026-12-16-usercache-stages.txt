@@ -1,0 +1,36 @@
+== arrival-ttl0-r1-20261216-173027 --app.auth.user-check-cache-ttl=0s 
+target served/s   p50   p95   p99 non200 | app_cpu mysql_cpu  act  pend(max)
+   800      740  162.2   526  1044      0 |    97%     93%   8.9   122(190)
+  1200     1041  169.7   333   565      0 |    76%    119%  10.0   190(190)
+  1600     1077  170.2   351   552      0 |    78%    117%   9.9   190(190)
+  2000     1024  162.8   364   696      0 |    70%    117%  10.0   190(190)
+  borrows=456838 per_req=2.00 hold=4.99ms acquire=89.2ms
+  auth counters before=[0.0, 115.0] after=[0.0, 228539.0] (labels stripped; order as exported)
+  k6 reqs=228424 failed=0.00% dropped=98725 duration: min=16µs   med=1.26s p(90)=1.87s p(95)=2.08s p(99)=2.98s max=5.11s
+== arrival-ttl60-r1-20261216-173514 --app.auth.user-check-cache-ttl=60s 
+target served/s   p50   p95   p99 non200 | app_cpu mysql_cpu  act  pend(max)
+   800      787    2.6    78   255      0 |    70%     45%   4.5     8(180)
+  1200     1185    3.8   131   288      0 |    60%     66%   7.5    28(190)
+  1600     1550    5.5   168   316      0 |    81%     97%   9.6    64(190)
+  2000     1974   97.2   170   218      0 |   104%    120%   9.9   190(190)
+  borrows=320820 per_req=1.00 hold=4.85ms acquire=49.4ms
+  auth counters before=[113.0, 2.0] after=[319577.0, 680.0] (labels stripped; order as exported)
+  k6 reqs=320142 failed=0.00% dropped=7007 duration: min=1.12ms med=16.98ms p(90)=738.35ms p(95)=795.24ms p(99)=1.13s max=2.03s
+== arrival-ttl0-r2-20261216-174006 --app.auth.user-check-cache-ttl=0s 
+target served/s   p50   p95   p99 non200 | app_cpu mysql_cpu  act  pend(max)
+   800      799    4.6    27   116      0 |    86%     56%   7.1     6(113)
+  1200     1192   34.6   191   252      0 |    93%    115%  10.0    76(190)
+  1600     1142  167.5   264   356      0 |    93%    117%  10.0   190(190)
+  2000     1124  168.1   274   357      0 |    91%    119%  10.0   190(190)
+  borrows=500812 per_req=2.00 hold=4.01ms acquire=53.6ms
+  auth counters before=[0.0, 115.0] after=[0.0, 250521.0] (labels stripped; order as exported)
+  k6 reqs=250406 failed=0.00% dropped=76743 duration: min=2.44ms med=1.17s p(90)=1.38s p(95)=1.5s p(99)=1.73s max=2.21s
+== arrival-ttl60-r2-20261216-174455 --app.auth.user-check-cache-ttl=60s 
+target served/s   p50   p95   p99 non200 | app_cpu mysql_cpu  act  pend(max)
+   800      798    2.2    27   151      0 |    74%     37%   4.0     7(114)
+  1200     1190    2.7   136   278      0 |    62%     68%   6.9    14(165)
+  1600     1460   95.0   254   448      0 |    79%    118%   9.4   113(190)
+  2000     1639  106.3   227   362      0 |    88%    130%  10.0   190(190)
+  borrows=303177 per_req=1.00 hold=5.05ms acquire=62.4ms
+  auth counters before=[113.0, 2.0] after=[301848.0, 723.0] (labels stripped; order as exported)
+  k6 reqs=302456 failed=0.00% dropped=24690 duration: min=1.08ms med=82.07ms p(90)=979.16ms p(95)=1.14s p(99)=1.57s max=2.42s

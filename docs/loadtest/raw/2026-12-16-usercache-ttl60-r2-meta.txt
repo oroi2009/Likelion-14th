@@ -1,0 +1,6 @@
+app_args=--spring.jpa.hibernate.ddl-auto=validate --app.auth.user-check-cache-ttl=60s 
+commit=7788f95 started=2026-12-16T17:45:07+0900
+hikari_before auth_user_check_total 113.0 auth_user_check_total 2.0 hikaricp_connections_acquire_seconds_count 119 hikaricp_connections_acquire_seconds_sum 0.003 hikaricp_connections_usage_seconds_count 119 hikaricp_connections_usage_seconds_sum 0.902 
+k6 start 1797410710
+k6 end 1797410981
+hikari_after auth_user_check_total 301848.0 auth_user_check_total 723.0 hikaricp_connections_acquire_seconds_count 303296 hikaricp_connections_acquire_seconds_sum 18930.763 hikaricp_connections_usage_seconds_count 303296 hikaricp_connections_usage_seconds_sum 1531.345 
