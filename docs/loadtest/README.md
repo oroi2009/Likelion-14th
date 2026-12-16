@@ -3,6 +3,8 @@
 측정한 사실과 해석을 남긴다. 결정(채택·보류)은 [ADR](../adr/README.md)에 따로 쓰고 링크한다.
 테스트 환경과 초기 데이터는 [loadtest-data.md](../planning/loadtest-data.md), 전체 순서는 [체크리스트](../planning/sequential-learning-checklist.md)를 본다.
 
+**이슈 #23 결과 요약: [issue-23-summary.md](issue-23-summary.md)** (완료 기준 대조, 핵심 결과, 한계, 후속 작업)
+
 ## 실험 목록
 
 | 번호 | 실험 | 핵심 결과 | 상태 |
