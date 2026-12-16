@@ -30,6 +30,8 @@ public final class LoadTestDataTool {
     private static final List<String> EXPERIMENT_ARGS = new ArrayList<>();
     private static final List<String> EXPERIMENT_PREFIXES = List.of(
             "--spring.datasource.hikari.", "--spring.jpa.properties.hibernate.connection.", "--spring.jpa.open-in-view=");
+    // 연결 대상과 무관한 앱 설정은 키 전체가 일치할 때만 허용한다 (FORBIDDEN_KEYS 검사 대상 아님).
+    private static final List<String> EXPERIMENT_APP_KEYS = List.of("--app.auth.user-check-cache-ttl=");
     private static final List<String> FORBIDDEN_KEYS = List.of("url", "user", "password", "jdbc", "host", "port", "data-source-class", "driver");
     private static final String CONTAINER = "likelion-loadtest-mysql";
     private static final String URL = "jdbc:mysql://127.0.0.1:13306/likelion_loadtest?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=Asia/Seoul";
@@ -360,8 +362,9 @@ public final class LoadTestDataTool {
     }
 
     private static String experimentArg(String arg) {
+        if (EXPERIMENT_APP_KEYS.stream().anyMatch(arg::startsWith)) return arg;
         require(arg.contains("=") && EXPERIMENT_PREFIXES.stream().anyMatch(arg::startsWith),
-                "Only --spring.datasource.hikari.*, --spring.jpa.properties.hibernate.connection.*, --spring.jpa.open-in-view are allowed: " + arg);
+                "Only --spring.datasource.hikari.*, --spring.jpa.properties.hibernate.connection.*, --spring.jpa.open-in-view, --app.auth.user-check-cache-ttl are allowed: " + arg);
         String key = arg.substring(0, arg.indexOf('=')).toLowerCase();
         require(FORBIDDEN_KEYS.stream().noneMatch(key::contains), "Connection target/credentials cannot be overridden: " + arg);
         return arg;

@@ -33,7 +33,7 @@ JAVA_HOME_BIN=$(dirname "$(ps -o comm= -p "$PID")")
   echo "commit=$(git rev-parse --short HEAD) dirty_files=$(git status --short | wc -l | tr -d ' ')"
   echo "app_pid=$PID"
   # 실험용 덮어쓰기(커넥션 풀·Hibernate 설정)가 있으면 같이 남긴다. 설정 파일 경로는 빼고 기록한다.
-  echo "app_args=$(ps -o command= -p "$PID" | tr ' ' '\n' | grep -E '^--spring\.(datasource|jpa)' | tr '\n' ' ')"
+  echo "app_args=$(ps -o command= -p "$PID" | tr ' ' '\n' | grep -E '^--(spring\.(datasource|jpa)|app\.auth)' | tr '\n' ' ')"
 } > "$RUN/meta.txt"
 
 if [ -z "${NO_JFR:-}" ]; then
