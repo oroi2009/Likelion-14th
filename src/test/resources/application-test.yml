@@ -15,6 +15,11 @@ jwt:
   access:
     expiration: 1800000
 
+# Deleted-account tests expect an immediate 401. Cache behavior is tested in UserExistenceCacheTests.
+app:
+  auth:
+    user-check-cache-ttl: 0s
+
 # Dummy OAuth credentials; tests never call the live provider.
 ---
 spring:
