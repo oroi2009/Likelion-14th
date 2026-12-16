@@ -1,7 +1,7 @@
 package org.hansung.likelion14th.global.config;
-import org.hansung.likelion14th.domain.user.repository.UserRepository;
 import org.hansung.likelion14th.global.jwt.JwtAuthenticationFilter;
 import org.hansung.likelion14th.global.jwt.JwtTokenUtil;
+import org.hansung.likelion14th.global.jwt.UserExistenceCache;
 import org.hansung.likelion14th.global.oauth.CustomOAuth2UserService;
 import org.hansung.likelion14th.global.oauth.OAuth2LoginHandler;
 import org.hansung.likelion14th.global.security.SecurityErrorHandler;
@@ -27,7 +27,7 @@ import org.springframework.web.client.RestClient;
 public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtTokenUtil tokens,
-            UserRepository users, SecurityErrorHandler errors, CustomOAuth2UserService oauthUsers,
+            UserExistenceCache userExistence, SecurityErrorHandler errors, CustomOAuth2UserService oauthUsers,
             OAuth2LoginHandler loginHandler) throws Exception {
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(3000); factory.setReadTimeout(5000);
@@ -53,7 +53,7 @@ public class SecurityConfig {
                         .successHandler(loginHandler).failureHandler(loginHandler))
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(errors).accessDeniedHandler(errors))
                 // 서블릿 필터로 별도 등록하지 않아 Security 체인에서만 실행한다.
-                .addFilterBefore(new JwtAuthenticationFilter(tokens, users, errors), UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(new JwtAuthenticationFilter(tokens, userExistence, errors), UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 }

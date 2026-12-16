@@ -1,0 +1,37 @@
+time="2026-12-14T13:51:17+09:00" level=warning msg="Insufficient VUs, reached 1500 active VUs and cannot initialize more" executor=ramping-arrival-rate scenario=open
+
+
+  █ THRESHOLDS 
+
+    http_req_failed
+    ✓ 'rate<0.10' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 224704  574.30685/s
+    checks_succeeded...: 100.00% 224704 out of 224704
+    checks_failed......: 0.00%   0 out of 224704
+
+    ✓ 200
+
+    HTTP
+    http_req_duration..............: min=29µs   med=1.14s p(90)=1.35s p(95)=1.44s p(99)=1.68s max=2.26s
+      { expected_response:true }...: min=29µs   med=1.14s p(90)=1.35s p(95)=1.44s p(99)=1.68s max=2.26s
+    http_req_failed................: 0.00%  0 out of 224705
+    http_reqs......................: 224705 574.309406/s
+
+    EXECUTION
+    dropped_iterations.............: 26444  67.58656/s
+    iteration_duration.............: min=2.06ms med=1.14s p(90)=1.35s p(95)=1.44s p(99)=1.68s max=2.26s
+    iterations.....................: 224704 574.30685/s
+    vus............................: 499    min=0           max=1500
+    vus_max........................: 1500   min=100         max=1500
+
+    NETWORK
+    data_received..................: 536 MB 1.4 MB/s
+    data_sent......................: 70 MB  180 kB/s
+
+
+
+k6_exit=0

@@ -1,0 +1,20 @@
+name: likelion-loadtest
+services:
+  mysql:
+    image: mysql:9.5.0
+    container_name: likelion-loadtest-mysql
+    labels:
+      org.likelion.purpose: isolated-loadtest
+    env_file:
+      - ./.local/loadtest/mysql.env
+    ports:
+      - "127.0.0.1:13306:3306"
+    volumes:
+      - loadtest-mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+volumes:
+  loadtest-mysql:

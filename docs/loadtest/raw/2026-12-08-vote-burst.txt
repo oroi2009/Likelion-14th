@@ -1,0 +1,369 @@
+# 실험 04 원본 요약: 실행별 k6 요약, 정합성 확인, MySQL 카운터 (테스트 DB)
+
+## warmup
+  █ THRESHOLDS 
+    http_req_duration{name:POST /awards/votes/me}
+    ✓ 'p(95)<500' p(95)=402.49ms
+    vote_unexpected
+    ✓ 'count==0' count=0
+  █ TOTAL RESULTS 
+    CUSTOM
+    vote_201...........................: 34    83.565597/s
+    vote_unexpected....................: 0     0/s
+    HTTP
+    http_req_duration..................: min=296.13ms avg=348.36ms med=345.1ms  p(90)=395.91ms p(95)=402.49ms p(99)=402.81ms max=402.88ms
+      { expected_response:true }.......: min=296.13ms avg=348.36ms med=345.1ms  p(90)=395.91ms p(95)=402.49ms p(99)=402.81ms max=402.88ms
+      { name:POST /awards/votes/me }...: min=296.13ms avg=348.36ms med=345.1ms  p(90)=395.91ms p(95)=402.49ms p(99)=402.81ms max=402.88ms
+    http_req_failed....................: 0.00% 0 out of 34
+    http_reqs..........................: 34    83.565597/s
+    EXECUTION
+    iteration_duration.................: min=299.49ms avg=351.76ms med=348.46ms p(90)=399.18ms p(95)=405.73ms p(99)=406.31ms max=406.37ms
+    iterations.........................: 34    83.565597/s
+    NETWORK
+    data_received......................: 21 kB 50 kB/s
+    data_sent..........................: 23 kB 57 kB/s
+k6_exit=0
+-- check-writes
+ballots = 34
+ballot_answers = 238
+distinct voters = 34
+ballots without exactly 7 answers = 0
+answers without ballot = 0
+ballots with duplicate category = 0
+ballots by ineligible (OB) members = 0
+open transactions = 0
+-- mysql
+before lock_deadlocks=0 lock_timeouts=0 lock_row_lock_time=0 lock_row_lock_waits=0 Com_commit=24642 Com_insert=1045 Com_rollback=52 Handler_rollback=6 
+after  lock_deadlocks=0 lock_timeouts=0 lock_row_lock_time=0 lock_row_lock_waits=0 Com_commit=24710 Com_insert=1317 Com_rollback=52 Handler_rollback=6 
+
+## distinct-1
+  █ THRESHOLDS 
+    http_req_duration{name:POST /awards/votes/me}
+    ✓ 'p(95)<500' p(95)=214.93ms
+    vote_unexpected
+    ✓ 'count==0' count=0
+  █ TOTAL RESULTS 
+    CUSTOM
+    vote_201...........................: 34    156.206211/s
+    vote_unexpected....................: 0     0/s
+    HTTP
+    http_req_duration..................: min=66.89ms avg=147.46ms med=147.17ms p(90)=211.67ms p(95)=214.93ms p(99)=216.72ms max=216.74ms
+      { expected_response:true }.......: min=66.89ms avg=147.46ms med=147.17ms p(90)=211.67ms p(95)=214.93ms p(99)=216.72ms max=216.74ms
+      { name:POST /awards/votes/me }...: min=66.89ms avg=147.46ms med=147.17ms p(90)=211.67ms p(95)=214.93ms p(99)=216.72ms max=216.74ms
+    http_req_failed....................: 0.00% 0 out of 34
+    http_reqs..........................: 34    156.206211/s
+    EXECUTION
+    iteration_duration.................: min=67.49ms avg=148.16ms med=147.47ms p(90)=212.04ms p(95)=215.55ms p(99)=216.92ms max=216.95ms
+    iterations.........................: 34    156.206211/s
+    NETWORK
+    data_received......................: 21 kB 94 kB/s
+    data_sent..........................: 23 kB 107 kB/s
+k6_exit=0
+-- check-writes
+ballots = 34
+ballot_answers = 238
+distinct voters = 34
+ballots without exactly 7 answers = 0
+answers without ballot = 0
+ballots with duplicate category = 0
+ballots by ineligible (OB) members = 0
+open transactions = 0
+-- mysql
+before lock_deadlocks=0 lock_timeouts=0 lock_row_lock_time=0 lock_row_lock_waits=0 Com_commit=24711 Com_insert=1317 Com_rollback=53 Handler_rollback=7 
+after  lock_deadlocks=0 lock_timeouts=0 lock_row_lock_time=0 lock_row_lock_waits=0 Com_commit=24779 Com_insert=1589 Com_rollback=53 Handler_rollback=7 
+
+## distinct-2
+  █ THRESHOLDS 
+    http_req_duration{name:POST /awards/votes/me}
+    ✓ 'p(95)<500' p(95)=130.02ms
+    vote_unexpected
+    ✓ 'count==0' count=0
+  █ TOTAL RESULTS 
+    CUSTOM
+    vote_201...........................: 34    259.209563/s
+    vote_unexpected....................: 0     0/s
+    HTTP
+    http_req_duration..................: min=47.96ms avg=91.27ms med=89.11ms p(90)=128.59ms p(95)=130.02ms p(99)=130.37ms max=130.37ms
+      { expected_response:true }.......: min=47.96ms avg=91.27ms med=89.11ms p(90)=128.59ms p(95)=130.02ms p(99)=130.37ms max=130.37ms
+      { name:POST /awards/votes/me }...: min=47.96ms avg=91.27ms med=89.11ms p(90)=128.59ms p(95)=130.02ms p(99)=130.37ms max=130.37ms
+    http_req_failed....................: 0.00% 0 out of 34
+    http_reqs..........................: 34    259.209563/s
+    EXECUTION
+    iteration_duration.................: min=48.89ms avg=91.96ms med=89.55ms p(90)=129.75ms p(95)=130.53ms p(99)=130.78ms max=130.89ms
+    iterations.........................: 34    259.209563/s
+    NETWORK
+    data_received......................: 21 kB 156 kB/s
+    data_sent..........................: 23 kB 178 kB/s
+k6_exit=0
+-- check-writes
+ballots = 34
+ballot_answers = 238
+distinct voters = 34
+ballots without exactly 7 answers = 0
+answers without ballot = 0
+ballots with duplicate category = 0
+ballots by ineligible (OB) members = 0
+open transactions = 0
+-- mysql
+before lock_deadlocks=0 lock_timeouts=0 lock_row_lock_time=0 lock_row_lock_waits=0 Com_commit=24780 Com_insert=1589 Com_rollback=54 Handler_rollback=8 
+after  lock_deadlocks=0 lock_timeouts=0 lock_row_lock_time=0 lock_row_lock_waits=0 Com_commit=24848 Com_insert=1861 Com_rollback=54 Handler_rollback=8 
+
+## distinct-3
+  █ THRESHOLDS 
+    http_req_duration{name:POST /awards/votes/me}
+    ✓ 'p(95)<500' p(95)=109.69ms
+    vote_unexpected
+    ✓ 'count==0' count=0
+  █ TOTAL RESULTS 
+    CUSTOM
+    vote_201...........................: 34    306.812132/s
+    vote_unexpected....................: 0     0/s
+    HTTP
+    http_req_duration..................: min=35.85ms avg=75.42ms med=78.86ms p(90)=107.14ms p(95)=109.69ms p(99)=109.91ms max=109.94ms
+      { expected_response:true }.......: min=35.85ms avg=75.42ms med=78.86ms p(90)=107.14ms p(95)=109.69ms p(99)=109.91ms max=109.94ms
+      { name:POST /awards/votes/me }...: min=35.85ms avg=75.42ms med=78.86ms p(90)=107.14ms p(95)=109.69ms p(99)=109.91ms max=109.94ms
+    http_req_failed....................: 0.00% 0 out of 34
+    http_reqs..........................: 34    306.812132/s
+    EXECUTION
+    iteration_duration.................: min=36.83ms avg=75.98ms med=79.42ms p(90)=107.53ms p(95)=110.1ms  p(99)=110.48ms max=110.54ms
+    iterations.........................: 34    306.812132/s
+    NETWORK
+    data_received......................: 21 kB 185 kB/s
+    data_sent..........................: 23 kB 211 kB/s
+k6_exit=0
+-- check-writes
+ballots = 34
+ballot_answers = 238
+distinct voters = 34
+ballots without exactly 7 answers = 0
+answers without ballot = 0
+ballots with duplicate category = 0
+ballots by ineligible (OB) members = 0
+open transactions = 0
+-- mysql
+before lock_deadlocks=0 lock_timeouts=0 lock_row_lock_time=0 lock_row_lock_waits=0 Com_commit=24849 Com_insert=1861 Com_rollback=55 Handler_rollback=9 
+after  lock_deadlocks=0 lock_timeouts=0 lock_row_lock_time=0 lock_row_lock_waits=0 Com_commit=24917 Com_insert=2133 Com_rollback=55 Handler_rollback=9 
+
+## duplicate-1
+  █ THRESHOLDS 
+    http_req_duration{name:POST /awards/votes/me}
+    ✗ 'p(95)<500' p(95)=612.17ms
+    vote_unexpected
+    ✓ 'count==0' count=0
+  █ TOTAL RESULTS 
+    CUSTOM
+    vote_201...........................: 1      1.611739/s
+    vote_409...........................: 99     159.562123/s
+    vote_unexpected....................: 0      0/s
+    HTTP
+    http_req_duration..................: min=49.82ms avg=524.41ms med=540.75ms p(90)=606.24ms p(95)=612.17ms p(99)=619.64ms max=619.65ms
+      { expected_response:true }.......: min=49.82ms avg=49.82ms  med=49.82ms  p(90)=49.82ms  p(95)=49.82ms  p(99)=49.82ms  max=49.82ms 
+      { name:POST /awards/votes/me }...: min=49.82ms avg=524.41ms med=540.75ms p(90)=606.24ms p(95)=612.17ms p(99)=619.64ms max=619.65ms
+    http_req_failed....................: 99.00% 99 out of 100
+    http_reqs..........................: 100    161.173861/s
+    EXECUTION
+    iteration_duration.................: min=50.68ms avg=525.89ms med=542.08ms p(90)=608.11ms p(95)=613.65ms p(99)=620.9ms  max=620.95ms
+    iterations.........................: 100    161.173861/s
+    NETWORK
+    data_received......................: 54 kB  87 kB/s
+    data_sent..........................: 69 kB  110 kB/s
+time="2026-12-08T23:26:56+09:00" level=error msg="thresholds on metrics 'http_req_duration{name:POST /awards/votes/me}' have been crossed"
+k6_exit=99
+-- check-writes
+ballots = 1
+ballot_answers = 7
+distinct voters = 1
+ballots without exactly 7 answers = 0
+answers without ballot = 0
+ballots with duplicate category = 0
+ballots by ineligible (OB) members = 0
+open transactions = 0
+-- mysql
+before lock_deadlocks=0 lock_timeouts=0 lock_row_lock_time=0 lock_row_lock_waits=0 Com_commit=24918 Com_insert=2133 Com_rollback=56 Handler_rollback=10 
+after  lock_deadlocks=0 lock_timeouts=0 lock_row_lock_time=111 lock_row_lock_waits=8 Com_commit=25019 Com_insert=2149 Com_rollback=155 Handler_rollback=117 
+
+## duplicate-2
+  █ THRESHOLDS 
+    http_req_duration{name:POST /awards/votes/me}
+    ✓ 'p(95)<500' p(95)=166.43ms
+    vote_unexpected
+    ✓ 'count==0' count=0
+  █ TOTAL RESULTS 
+    CUSTOM
+    vote_201...........................: 1      5.758677/s
+    vote_409...........................: 99     570.109012/s
+    vote_unexpected....................: 0      0/s
+    HTTP
+    http_req_duration..................: min=46.54ms avg=121.17ms med=135.34ms p(90)=164.54ms p(95)=166.43ms p(99)=169.01ms max=169.83ms
+      { expected_response:true }.......: min=46.54ms avg=46.54ms  med=46.54ms  p(90)=46.54ms  p(95)=46.54ms  p(99)=46.54ms  max=46.54ms 
+      { name:POST /awards/votes/me }...: min=46.54ms avg=121.17ms med=135.34ms p(90)=164.54ms p(95)=166.43ms p(99)=169.01ms max=169.83ms
+    http_req_failed....................: 99.00% 99 out of 100
+    http_reqs..........................: 100    575.867689/s
+    EXECUTION
+    iteration_duration.................: min=47.01ms avg=122.11ms med=136.57ms p(90)=165.19ms p(95)=167.65ms p(99)=169.65ms max=170.74ms
+    iterations.........................: 100    575.867689/s
+    NETWORK
+    data_received......................: 54 kB  309 kB/s
+    data_sent..........................: 69 kB  395 kB/s
+k6_exit=0
+-- check-writes
+ballots = 1
+ballot_answers = 7
+distinct voters = 1
+ballots without exactly 7 answers = 0
+answers without ballot = 0
+ballots with duplicate category = 0
+ballots by ineligible (OB) members = 0
+open transactions = 0
+-- mysql
+before lock_deadlocks=0 lock_timeouts=0 lock_row_lock_time=111 lock_row_lock_waits=8 Com_commit=25020 Com_insert=2149 Com_rollback=156 Handler_rollback=118 
+after  lock_deadlocks=0 lock_timeouts=0 lock_row_lock_time=206 lock_row_lock_waits=15 Com_commit=25121 Com_insert=2164 Com_rollback=255 Handler_rollback=224 
+
+## duplicate-3
+  █ THRESHOLDS 
+    http_req_duration{name:POST /awards/votes/me}
+    ✗ 'p(95)<500' p(95)=695.81ms
+    vote_unexpected
+    ✓ 'count==0' count=0
+  █ TOTAL RESULTS 
+    CUSTOM
+    vote_201...........................: 1      1.379796/s
+    vote_409...........................: 99     136.59977/s
+    vote_unexpected....................: 0      0/s
+    HTTP
+    http_req_duration..................: min=38.29ms avg=412.97ms med=522.06ms p(90)=680.89ms p(95)=695.81ms p(99)=716.62ms max=721.24ms
+      { expected_response:true }.......: min=38.29ms avg=38.29ms  med=38.29ms  p(90)=38.29ms  p(95)=38.29ms  p(99)=38.29ms  max=38.29ms 
+      { name:POST /awards/votes/me }...: min=38.29ms avg=412.97ms med=522.06ms p(90)=680.89ms p(95)=695.81ms p(99)=716.62ms max=721.24ms
+    http_req_failed....................: 99.00% 99 out of 100
+    http_reqs..........................: 100    137.979565/s
+    EXECUTION
+    iteration_duration.................: min=39.92ms avg=414.67ms med=523.47ms p(90)=682.21ms p(95)=696.92ms p(99)=718.81ms max=722.86ms
+    iterations.........................: 100    137.979565/s
+    NETWORK
+    data_received......................: 54 kB  74 kB/s
+    data_sent..........................: 69 kB  95 kB/s
+time="2026-12-08T23:27:01+09:00" level=error msg="thresholds on metrics 'http_req_duration{name:POST /awards/votes/me}' have been crossed"
+k6_exit=99
+-- check-writes
+ballots = 1
+ballot_answers = 7
+distinct voters = 1
+ballots without exactly 7 answers = 0
+answers without ballot = 0
+ballots with duplicate category = 0
+ballots by ineligible (OB) members = 0
+open transactions = 0
+-- mysql
+before lock_deadlocks=0 lock_timeouts=0 lock_row_lock_time=206 lock_row_lock_waits=15 Com_commit=25122 Com_insert=2164 Com_rollback=256 Handler_rollback=225 
+after  lock_deadlocks=0 lock_timeouts=0 lock_row_lock_time=287 lock_row_lock_waits=24 Com_commit=25223 Com_insert=2181 Com_rollback=355 Handler_rollback=333 
+
+## storm-1
+  █ THRESHOLDS 
+    http_req_duration{name:POST /awards/votes/me}
+    ✓ 'p(95)<500' p(95)=497.79ms
+    vote_unexpected
+    ✓ 'count==0' count=0
+  █ TOTAL RESULTS 
+    CUSTOM
+    vote_201...........................: 34     67.123104/s
+    vote_409...........................: 136    268.492415/s
+    vote_unexpected....................: 0      0/s
+    HTTP
+    http_req_duration..................: min=103.61ms avg=370.11ms med=431.12ms p(90)=492.31ms p(95)=497.79ms p(99)=502.66ms max=504.49ms
+      { expected_response:true }.......: min=103.61ms avg=229.8ms  med=203.37ms p(90)=403.6ms  p(95)=433.88ms p(99)=450.87ms max=453.17ms
+      { name:POST /awards/votes/me }...: min=103.61ms avg=370.11ms med=431.12ms p(90)=492.31ms p(95)=497.79ms p(99)=502.66ms max=504.49ms
+    http_req_failed....................: 80.00% 136 out of 170
+    http_reqs..........................: 170    335.615519/s
+    EXECUTION
+    iteration_duration.................: min=104.41ms avg=371.44ms med=431.77ms p(90)=493.33ms p(95)=499.31ms p(99)=503.63ms max=505.24ms
+    iterations.........................: 170    335.615519/s
+    NETWORK
+    data_received......................: 93 kB  184 kB/s
+    data_sent..........................: 117 kB 230 kB/s
+k6_exit=0
+-- check-writes
+ballots = 34
+ballot_answers = 238
+distinct voters = 34
+ballots without exactly 7 answers = 0
+answers without ballot = 0
+ballots with duplicate category = 0
+ballots by ineligible (OB) members = 0
+open transactions = 0
+-- mysql
+before lock_deadlocks=0 lock_timeouts=0 lock_row_lock_time=287 lock_row_lock_waits=24 Com_commit=25224 Com_insert=2181 Com_rollback=356 Handler_rollback=334 
+after  lock_deadlocks=0 lock_timeouts=0 lock_row_lock_time=540 lock_row_lock_waits=36 Com_commit=25428 Com_insert=2466 Com_rollback=492 Handler_rollback=483 
+
+## storm-2
+  █ THRESHOLDS 
+    http_req_duration{name:POST /awards/votes/me}
+    ✓ 'p(95)<500' p(95)=379.64ms
+    vote_unexpected
+    ✓ 'count==0' count=0
+  █ TOTAL RESULTS 
+    CUSTOM
+    vote_201...........................: 34     85.92216/s
+    vote_409...........................: 136    343.688638/s
+    vote_unexpected....................: 0      0/s
+    HTTP
+    http_req_duration..................: min=60.69ms avg=267.27ms med=298.57ms p(90)=371.11ms p(95)=379.64ms p(99)=388.83ms max=394.02ms
+      { expected_response:true }.......: min=60.69ms avg=164.16ms med=138.98ms p(90)=292.05ms p(95)=330.15ms p(99)=334.92ms max=336.73ms
+      { name:POST /awards/votes/me }...: min=60.69ms avg=267.27ms med=298.57ms p(90)=371.11ms p(95)=379.64ms p(99)=388.83ms max=394.02ms
+    http_req_failed....................: 80.00% 136 out of 170
+    http_reqs..........................: 170    429.610798/s
+    EXECUTION
+    iteration_duration.................: min=61.34ms avg=268.6ms  med=299.41ms p(90)=372.78ms p(95)=381.97ms p(99)=389.31ms max=394.59ms
+    iterations.........................: 170    429.610798/s
+    NETWORK
+    data_received......................: 93 kB  236 kB/s
+    data_sent..........................: 117 kB 295 kB/s
+k6_exit=0
+-- check-writes
+ballots = 34
+ballot_answers = 238
+distinct voters = 34
+ballots without exactly 7 answers = 0
+answers without ballot = 0
+ballots with duplicate category = 0
+ballots by ineligible (OB) members = 0
+open transactions = 0
+-- mysql
+before lock_deadlocks=0 lock_timeouts=0 lock_row_lock_time=540 lock_row_lock_waits=36 Com_commit=25429 Com_insert=2466 Com_rollback=493 Handler_rollback=484 
+after  lock_deadlocks=0 lock_timeouts=0 lock_row_lock_time=615 lock_row_lock_waits=43 Com_commit=25633 Com_insert=2749 Com_rollback=629 Handler_rollback=631 
+
+## storm-3
+  █ THRESHOLDS 
+    http_req_duration{name:POST /awards/votes/me}
+    ✓ 'p(95)<500' p(95)=304.43ms
+    vote_unexpected
+    ✓ 'count==0' count=0
+  █ TOTAL RESULTS 
+    CUSTOM
+    vote_201...........................: 34     108.592545/s
+    vote_409...........................: 136    434.370179/s
+    vote_unexpected....................: 0      0/s
+    HTTP
+    http_req_duration..................: min=49.9ms  avg=225.99ms med=254.42ms p(90)=301.17ms p(95)=304.43ms p(99)=306.91ms max=307.45ms
+      { expected_response:true }.......: min=49.9ms  avg=129.66ms med=128.57ms p(90)=210.31ms p(95)=247.4ms  p(99)=269.62ms max=279.35ms
+      { name:POST /awards/votes/me }...: min=49.9ms  avg=225.99ms med=254.42ms p(90)=301.17ms p(95)=304.43ms p(99)=306.91ms max=307.45ms
+    http_req_failed....................: 80.00% 136 out of 170
+    http_reqs..........................: 170    542.962724/s
+    EXECUTION
+    iteration_duration.................: min=50.76ms avg=226.89ms med=255.49ms p(90)=302.05ms p(95)=305.19ms p(99)=307.51ms max=308.22ms
+    iterations.........................: 170    542.962724/s
+    NETWORK
+    data_received......................: 93 kB  298 kB/s
+    data_sent..........................: 117 kB 373 kB/s
+k6_exit=0
+-- check-writes
+ballots = 34
+ballot_answers = 238
+distinct voters = 34
+ballots without exactly 7 answers = 0
+answers without ballot = 0
+ballots with duplicate category = 0
+ballots by ineligible (OB) members = 0
+open transactions = 0
+-- mysql
+before lock_deadlocks=0 lock_timeouts=0 lock_row_lock_time=615 lock_row_lock_waits=43 Com_commit=25634 Com_insert=2749 Com_rollback=630 Handler_rollback=632 
+after  lock_deadlocks=0 lock_timeouts=0 lock_row_lock_time=678 lock_row_lock_waits=48 Com_commit=25838 Com_insert=3029 Com_rollback=766 Handler_rollback=776 

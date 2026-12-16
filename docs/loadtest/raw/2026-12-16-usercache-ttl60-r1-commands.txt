@@ -1,0 +1,8 @@
+앱 설정: --spring.jpa.hibernate.ddl-auto=validate 
+| API | 전체 | SELECT | SET | COMMIT | ROLLBACK |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| GET /api/members/me | 6.2 | 1.1 | 4.0 | 1.0 | 0.0 |
+| GET /api/rolling-papers/recipients | 7.2 | 2.0 | 4.0 | 1.0 | 0.0 |
+| GET /api/rolling-papers/messages/me | 7.2 | 2.0 | 4.0 | 1.0 | 0.0 |
+| GET /api/projects | 7.2 | 2.0 | 4.0 | 1.0 | 0.0 |
+| GET /api/projects/1 | 8.2 | 3.0 | 4.0 | 1.0 | 0.0 |

@@ -1,0 +1,4 @@
+app_args=--spring.jpa.hibernate.ddl-auto=validate 
+commit=5102f2e started=2026-12-14T13:46:36+0900
+k6 start 1797223596
+k6 end 1797223988

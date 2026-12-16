@@ -5,7 +5,6 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
-import org.hansung.likelion14th.domain.user.repository.UserRepository;
 import org.hansung.likelion14th.global.exception.BaseException;
 import org.hansung.likelion14th.global.jwt.exception.TokenInvalidException;
 import org.hansung.likelion14th.global.security.LoginUser;
@@ -21,7 +20,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtTokenUtil jwtTokenUtil;
-    private final UserRepository userRepository;
+    private final UserExistenceCache userExistence;
     private final SecurityErrorHandler errorHandler;
 
     @Override
@@ -31,7 +30,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = jwtTokenUtil.resolveToken(request);
             if (token != null) {
                 Long userId = jwtTokenUtil.getUserId(token);
-                if (!userRepository.existsById(userId)) throw new TokenInvalidException();
+                if (!userExistence.exists(userId)) throw new TokenInvalidException();
                 var authentication = new UsernamePasswordAuthenticationToken(
                         new LoginUser(userId), null, List.of(new SimpleGrantedAuthority("ROLE_USER")));
                 authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));

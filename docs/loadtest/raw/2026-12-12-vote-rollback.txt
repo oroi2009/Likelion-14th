@@ -1,0 +1,59 @@
+# 실험 06 원본: 장애 주입 롤백 검증 출력 (테스트 DB, 트리거로 7번째 답변 저장 실패)
+### A. 한 사람 (member 5)
+    ballot_answers = 0
+  Fault trigger ON in isolated test DB: 7th answer fails for members [5, 10, 15, 20, 25, 30]
+== A-fail: vote_unexpected  vote_unexpected....................: 1 
+  status    1 500
+  { name:POST /awards/votes/me }...: min=619.33ms avg=619.33ms med=619.33ms p(90)=619.33ms p(95)=619.33ms p(99)=619.33ms max=619.33ms
+  MySQL Com_commit+1 Com_insert+8 Com_rollback+1
+  DB ballots=0 answers=0 failer_ballots=0 failer_answers=0 triggers=1 open_trx=0
+  500 응답 본문: body={\"isSuccess\":false,\"timestamp\":\"2026-12-12 16:57:46\",\"code\":\"GLOBAL_500\",\"httpStatus\":500,\"message\":\"서버 내부에서 알 수 없는 에러가 발생했습니다.\",\"data\":null}" source=console
+  Fault trigger OFF. No triggers remain in test DB.
+== A-retry: vote_unexpected  vote_201...........................: 1 vote_unexpected....................: 0 
+  { name:POST /awards/votes/me }...: min=30.39ms avg=30.39ms med=30.39ms p(90)=30.39ms p(95)=30.39ms p(99)=30.39ms max=30.39ms
+  MySQL Com_commit+2 Com_insert+8 Com_rollback+0
+  DB ballots=1 answers=7 failer_ballots=1 failer_answers=7 triggers=0 open_trx=0
+
+### B1. 34명 동시, 그중 6명 실패
+    ballot_answers = 0
+  Fault trigger ON in isolated test DB: 7th answer fails for members [5, 10, 15, 20, 25, 30]
+== B1-burst: vote_unexpected  vote_201...........................: 28 vote_unexpected....................: 6 
+  status    6 500
+  { name:POST /awards/votes/me }...: min=55.5ms avg=107.66ms med=110.76ms p(90)=150.87ms p(95)=152.54ms p(99)=152.63ms max=152.66ms
+  MySQL Com_commit+62 Com_insert+272 Com_rollback+6
+  DB ballots=28 answers=196 failer_ballots=0 failer_answers=0 triggers=1 open_trx=0
+  Fault trigger OFF. No triggers remain in test DB.
+== B1-retry: vote_unexpected  vote_201...........................: 6 vote_unexpected....................: 0 
+  { name:POST /awards/votes/me }...: min=31.72ms avg=33.31ms med=33.51ms p(90)=34.04ms p(95)=34.11ms p(99)=34.16ms max=34.18ms
+  MySQL Com_commit+12 Com_insert+48 Com_rollback+0
+  DB ballots=34 answers=238 failer_ballots=6 failer_answers=42 triggers=0 open_trx=0
+
+### B2. 34명 동시, 그중 6명 실패
+    ballot_answers = 0
+  Fault trigger ON in isolated test DB: 7th answer fails for members [5, 10, 15, 20, 25, 30]
+== B2-burst: vote_unexpected  vote_201...........................: 28 vote_unexpected....................: 6 
+  status    6 500
+  { name:POST /awards/votes/me }...: min=322.79ms avg=375.43ms med=363.16ms p(90)=430.3ms p(95)=433.99ms p(99)=434.1ms max=434.11ms
+  MySQL Com_commit+62 Com_insert+272 Com_rollback+6
+  DB ballots=28 answers=196 failer_ballots=0 failer_answers=0 triggers=1 open_trx=0
+  Fault trigger OFF. No triggers remain in test DB.
+== B2-retry: vote_unexpected  vote_201...........................: 6 vote_unexpected....................: 0 
+  { name:POST /awards/votes/me }...: min=32.21ms avg=34.04ms med=34.37ms p(90)=34.48ms p(95)=34.49ms p(99)=34.5ms max=34.5ms 
+  MySQL Com_commit+12 Com_insert+48 Com_rollback+0
+  DB ballots=34 answers=238 failer_ballots=6 failer_answers=42 triggers=0 open_trx=0
+
+### B3. 34명 동시, 그중 6명 실패
+    ballot_answers = 0
+  Fault trigger ON in isolated test DB: 7th answer fails for members [5, 10, 15, 20, 25, 30]
+== B3-burst: vote_unexpected  vote_201...........................: 28 vote_unexpected....................: 6 
+  status    6 500
+  { name:POST /awards/votes/me }...: min=65.51ms avg=107.64ms med=103.97ms p(90)=146.91ms p(95)=151.75ms p(99)=151.87ms max=151.88ms
+  MySQL Com_commit+62 Com_insert+272 Com_rollback+6
+  DB ballots=28 answers=196 failer_ballots=0 failer_answers=0 triggers=1 open_trx=0
+  Fault trigger OFF. No triggers remain in test DB.
+== B3-retry: vote_unexpected  vote_201...........................: 6 vote_unexpected....................: 0 
+  { name:POST /awards/votes/me }...: min=29.69ms avg=31.22ms med=31.42ms p(90)=31.75ms p(95)=31.77ms p(99)=31.79ms max=31.79ms
+  MySQL Com_commit+12 Com_insert+48 Com_rollback+0
+  DB ballots=34 answers=238 failer_ballots=6 failer_answers=42 triggers=0 open_trx=0
+    ballot_answers = 0
+OUT=runs/rollback-20261212-165739

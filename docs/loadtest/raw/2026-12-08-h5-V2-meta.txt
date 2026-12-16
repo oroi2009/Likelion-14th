@@ -1,0 +1,6 @@
+vus=5 duration=3m script=loadtest/k6/read-smoke.js jfr=on
+started=2026-12-08T18:45:01+0900
+commit=7be623a dirty_files=14
+app_args=--spring.jpa.hibernate.ddl-auto=validate --spring.datasource.hikari.auto-commit=false --spring.jpa.properties.hibernate.connection.provider_disables_autocommit=true 
+finished=2026-12-08T18:48:05+0900 k6_exit=0 requests_logged=1782
+condition=V2 args=run --spring.datasource.hikari.auto-commit=false --spring.jpa.properties.hibernate.connection.provider_disables_autocommit=true

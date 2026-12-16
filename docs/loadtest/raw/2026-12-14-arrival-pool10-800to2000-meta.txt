@@ -1,0 +1,6 @@
+app_args=--spring.jpa.hibernate.ddl-auto=validate 
+commit=5102f2e started=2026-12-14T13:54:08+0900
+hikari_before hikaricp_connections_acquire_seconds_count 2 hikaricp_connections_acquire_seconds_sum 0.002 hikaricp_connections_usage_seconds_count 2 hikaricp_connections_usage_seconds_sum 0.003 
+k6 start 1797224048
+k6 end 1797224319
+hikari_after hikaricp_connections_acquire_seconds_count 523268 hikaricp_connections_acquire_seconds_sum 26982.116 hikaricp_connections_usage_seconds_count 523268 hikaricp_connections_usage_seconds_sum 2001.265 

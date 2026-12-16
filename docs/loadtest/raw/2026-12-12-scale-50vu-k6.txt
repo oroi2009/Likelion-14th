@@ -1,0 +1,92 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+     execution: local
+        script: loadtest/k6/read-smoke.js
+        output: json (.local/loadtest/runs/20261212-171643/k6.json.gz)
+
+     scenarios: (100.00%) 1 scenario, 50 max VUs, 3m30s max duration (incl. graceful stop):
+              * default: 50 looping VUs for 3m0s (gracefulStop: 30s)
+
+default ↓ [ 100% ] 50 VUs  3m0s
+
+default ↓ [ 100% ] 50 VUs  3m0s
+
+default ↓ [ 100% ] 50 VUs  3m0s
+
+default ↓ [ 100% ] 50 VUs  3m0s
+
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate>0.99' rate=100.00%
+
+    http_req_duration{type:read,name:GET /members/me}
+    ✓ 'p(95)<300' p(95)=11.93ms
+
+    http_req_duration{type:read,name:GET /projects}
+    ✓ 'p(95)<300' p(95)=14.85ms
+
+    http_req_duration{type:read,name:GET /projects/{id}}
+    ✓ 'p(95)<300' p(95)=13.1ms
+
+    http_req_duration{type:read,name:GET /rolling-papers/messages/me (heavy 400)}
+    ✓ 'p(95)<300' p(95)=12.35ms
+
+    http_req_duration{type:read,name:GET /rolling-papers/messages/me (light)}
+    ✓ 'p(95)<300' p(95)=9.94ms
+
+    http_req_duration{type:read,name:GET /rolling-papers/recipients?keyword}
+    ✓ 'p(95)<300' p(95)=12.52ms
+
+    http_req_duration{type:read,name:GET /rolling-papers/recipients}
+    ✓ 'p(95)<300' p(95)=13.45ms
+
+    http_req_duration{type:read}
+    ✓ 'p(95)<300' p(95)=12.75ms
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 17832   96.885438/s
+    checks_succeeded...: 100.00% 17832 out of 17832
+    checks_failed......: 0.00%   0 out of 17832
+
+    ✓ members/me 200
+    ✓ recipients 200
+    ✓ recipients search 200
+    ✓ messages/me 200
+    ✓ projects 200
+    ✓ project detail 200
+
+    HTTP
+    http_req_duration..................................................: avg=8.06ms min=2.75ms med=5.97ms max=289.83ms p(90)=9.98ms  p(95)=12.84ms p(99)=68.84ms
+      { expected_response:true }.......................................: avg=8.06ms min=2.75ms med=5.97ms max=289.83ms p(90)=9.98ms  p(95)=12.84ms p(99)=68.84ms
+      { type:read,name:GET /members/me }...............................: avg=7.6ms  min=2.75ms med=5.43ms max=182.55ms p(90)=9.29ms  p(95)=11.93ms p(99)=76.46ms
+      { type:read,name:GET /projects }.................................: avg=8.91ms min=3.35ms med=6.29ms max=285.84ms p(90)=10.88ms p(95)=14.85ms p(99)=61.62ms
+      { type:read,name:GET /projects/{id} }............................: avg=8.51ms min=3.29ms med=6.15ms max=289.83ms p(90)=10.18ms p(95)=13.1ms  p(99)=66.87ms
+      { type:read,name:GET /rolling-papers/messages/me (heavy 400) }...: avg=8.16ms min=4.38ms med=7.01ms max=77.41ms  p(90)=10.29ms p(95)=12.35ms p(99)=21.46ms
+      { type:read,name:GET /rolling-papers/messages/me (light) }.......: avg=6.65ms min=2.94ms med=5.18ms max=136.81ms p(90)=7.98ms  p(95)=9.94ms  p(99)=56.34ms
+      { type:read,name:GET /rolling-papers/recipients?keyword }........: avg=8.02ms min=3.42ms med=6.2ms  max=118.85ms p(90)=10.03ms p(95)=12.52ms p(99)=77.72ms
+      { type:read,name:GET /rolling-papers/recipients }................: avg=8.49ms min=3.41ms med=6.57ms max=182.5ms  p(90)=10.69ms p(95)=13.45ms p(99)=79.01ms
+      { type:read }....................................................: avg=8.04ms min=2.75ms med=5.97ms max=289.83ms p(90)=9.96ms  p(95)=12.75ms p(99)=68.73ms
+    http_req_failed....................................................: 0.00%  0 out of 17850
+    http_reqs..........................................................: 17850  96.983236/s
+
+    EXECUTION
+    iteration_duration.................................................: avg=3.05s  min=2.03s  med=3.05s  max=4.55s    p(90)=3.84s   p(95)=3.94s   p(99)=4.03s  
+    iterations.........................................................: 2972   16.147573/s
+    vus................................................................: 2      min=2          max=50
+    vus_max............................................................: 50     min=50         max=50
+
+    NETWORK
+    data_received......................................................: 45 MB  246 kB/s
+    data_sent..........................................................: 5.6 MB 30 kB/s
+
+default ✓ [ 100% ] 50 VUs  3m0s
