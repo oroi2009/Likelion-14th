@@ -1,5 +1,7 @@
 # 멋사 14기 행사 서비스 · Backend
 
+![멋사의 밤 서비스 소개](docs/assets/night-service-overview.png)
+
 한성대학교 멋쟁이사자처럼 14기 행사 **"멋사의 밤"** 을 위한 웹 서비스의 백엔드입니다.
 행사 참석 응답부터 시상 투표, 롤링페이퍼까지 행사에서 필요한 일을 한 곳에서 처리합니다.
 
@@ -50,7 +52,6 @@
 | Monitoring | Spring Actuator, Prometheus, Grafana |
 | Load Test | k6, 운영과 분리된 로컬 MySQL 컨테이너 |
 
-구조도 원본(Figma에서 편집 가능한 SVG): [docs/architecture/architecture.svg](docs/architecture/architecture.svg)
 
 ## 주요 고민
 
