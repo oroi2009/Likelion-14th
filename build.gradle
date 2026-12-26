@@ -63,7 +63,7 @@ sourceSets {
 
 tasks.register('loadtestData', JavaExec) {
     group = 'verification'
-    description = 'Isolated MySQL fixtures: export, prepare, init, seed, verify, run'
+    description = 'Isolated MySQL fixtures: export, prepare, init, seed, verify, run, scale-seed, scale-status, scale-clear'
     dependsOn tasks.named('bootJar'), tasks.named('loadtestClasses')
     classpath = sourceSets.loadtest.runtimeClasspath
     mainClass = 'org.hansung.likelion14th.loadtest.LoadTestDataTool'

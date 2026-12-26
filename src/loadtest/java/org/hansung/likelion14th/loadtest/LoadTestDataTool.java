@@ -41,8 +41,10 @@ public final class LoadTestDataTool {
     private static final List<String> CATALOGS = List.of("projects", "project_images", "award_categories", "award_candidates");
 
     public static void main(String[] args) throws Exception {
-        if (args.length < 1) throw new IllegalArgumentException("Choose: export, prepare, init, seed, verify, run, reset-writes, check-writes, fault-on, fault-off");
-        if (args.length > 1) {
+        if (args.length < 1) throw new IllegalArgumentException("Choose: export, prepare, init, seed, verify, run, reset-writes, check-writes, fault-on, fault-off, scale-seed, scale-status, scale-clear");
+        if ("scale-seed".equals(args[0])) {
+            require(args.length == 3, "Usage: scale-seed <member1 total> <overall total>, e.g. scale-seed 10000 100000");
+        } else if (args.length > 1) {
             require("run".equals(args[0]), "Experiment overrides are only allowed with run");
             for (int i = 1; i < args.length; i++) EXPERIMENT_ARGS.add(experimentArg(args[i]));
         }
@@ -67,6 +69,9 @@ public final class LoadTestDataTool {
             case "check-writes" -> checkWrites();
             case "fault-on" -> faultOn();
             case "fault-off" -> faultOff();
+            case "scale-seed" -> scaleSeed(Integer.parseInt(args[1]), Integer.parseInt(args[2]));
+            case "scale-status" -> scaleStatus();
+            case "scale-clear" -> scaleClear();
             case "run" -> {
                 var app = startApp("validate");
                 Runtime.getRuntime().addShutdownHook(new Thread(() -> stopApp(app)));
@@ -229,13 +234,108 @@ public final class LoadTestDataTool {
                 deleted.put("ballots", s.executeUpdate("DELETE FROM ballots"));
                 deleted.put("project_votes", s.executeUpdate("DELETE FROM project_votes"));
                 deleted.put("ob_responses", s.executeUpdate("DELETE FROM ob_responses"));
-                deleted.put("rolling_messages (id > 800)", s.executeUpdate("DELETE FROM rolling_messages WHERE id > 800"));
+                deleted.put("rolling_messages (id > 800, scale 제외)", s.executeUpdate("DELETE FROM rolling_messages WHERE id > 800 AND " + NOT_SCALE));
                 db.commit();
             } catch (Exception e) { db.rollback(); throw e; }
             System.out.println("Deleted from isolated test DB: " + deleted);
             for (var table : List.of("users", "members", "award_categories", "award_candidates", "rolling_messages", "ballots", "ballot_answers"))
                 System.out.println("  " + table + " = " + count(db, "SELECT COUNT(*) FROM `" + table + "`"));
-            require(count(db, "SELECT COUNT(*) FROM rolling_messages") == 800, "Seed messages changed; reseed needed");
+            require(count(db, "SELECT COUNT(*) FROM rolling_messages WHERE " + NOT_SCALE) == 800, "Seed messages changed; reseed needed");
+        }
+    }
+
+    /*
+     * 데이터 증가 실험용 대량 메시지 (이슈 #25).
+     * 앱이 쓰는 메시지도 id가 자동 증가하므로 id 범위로는 구분할 수 없다. 본문 앞의 표식으로 구분한다.
+     * 기본 시드 800건과 쓰기 실험 결과는 건드리지 않는다.
+     */
+    private static final String SCALE_MARK = "SCALE-";
+    private static final String IS_SCALE = "body LIKE 'SCALE-%'";
+    private static final String NOT_SCALE = "body NOT LIKE 'SCALE-%'";
+    private static final int SCALE_BODY_LENGTH = 300; // RollingMessage.body 최대 길이. 가장 무거운 응답을 잰다
+    private static final int SCALE_BATCH = 500;
+
+    /** 회원 1이 받은 수와 전체 메시지 수를 목표치로 맞춘다. 늘어난 만큼만 SCALE 메시지로 넣는다. 한 트랜잭션. */
+    private static void scaleSeed(int member1Target, int overallTarget) throws Exception {
+        try (var db = target()) {
+            require(count(db, "SELECT COUNT(*) FROM rolling_messages WHERE " + IS_SCALE) == 0,
+                    "Scale messages already exist; run scale-clear first. Nothing inserted.");
+            long base = count(db, "SELECT COUNT(*) FROM rolling_messages");
+            long baseMember1 = count(db, "SELECT COUNT(*) FROM rolling_messages WHERE recipient_member_id = 1");
+            int toMember1 = Math.toIntExact(member1Target - baseMember1);
+            int total = Math.toIntExact(overallTarget - base);
+            require(toMember1 >= 0, "member1 target is below current " + baseMember1);
+            require(total >= toMember1, "overall target too small: current " + base + " + member1 extra " + toMember1);
+            String sql = "INSERT INTO rolling_messages (sender_member_id, recipient_member_id, body, is_anonymous, request_id, created_at, updated_at) VALUES ";
+            var start = java.time.LocalDateTime.parse("2026-11-01T00:00:00");
+            db.setAutoCommit(false);
+            try {
+                for (int from = 0; from < total; from += SCALE_BATCH) {
+                    int size = Math.min(SCALE_BATCH, total - from);
+                    try (var st = db.prepareStatement(sql + String.join(",", Collections.nCopies(size, "(?,?,?,?,?,?,?)")))) {
+                        int index = 1;
+                        for (int i = from; i < from + size; i++) {
+                            // 회원 1에게 먼저 채우고, 나머지는 14기 회원 2~34에게 고르게 나눈다
+                            int recipient = i < toMember1 ? 1 : 2 + (i - toMember1) % 33;
+                            int sender = recipient == 1 ? 2 + i % 33 : recipient % 34 + 1;
+                            var stamp = java.sql.Timestamp.valueOf(start.plusSeconds(i));
+                            st.setInt(index++, sender);
+                            st.setInt(index++, recipient);
+                            st.setString(index++, scaleBody(i));
+                            st.setBoolean(index++, i % 2 == 0);
+                            st.setString(index++, UUID.nameUUIDFromBytes(("likelion-loadtest-scale-" + i).getBytes(StandardCharsets.UTF_8)).toString());
+                            st.setTimestamp(index++, stamp);
+                            st.setTimestamp(index++, stamp);
+                        }
+                        st.executeUpdate();
+                    }
+                }
+                db.commit();
+            } catch (Exception e) { db.rollback(); throw e; }
+            analyzeMessages(db);
+            System.out.println("Inserted " + total + " scale messages (" + toMember1 + " to member 1) into isolated test DB only.");
+        }
+        scaleStatus();
+    }
+
+    static String scaleBody(int i) {
+        var body = new StringBuilder(SCALE_MARK + "%06d 부하 테스트용 대량 가상 메시지. 실제 사용자 내용이 아닙니다. ".formatted(i));
+        while (body.length() < SCALE_BODY_LENGTH) body.append("가나다라마바사아자차카타파하 ");
+        return body.substring(0, SCALE_BODY_LENGTH);
+    }
+
+    private static void scaleStatus() throws Exception {
+        var checks = new LinkedHashMap<String, String>();
+        checks.put("messages total", "SELECT COUNT(*) FROM rolling_messages");
+        checks.put("scale messages", "SELECT COUNT(*) FROM rolling_messages WHERE " + IS_SCALE);
+        checks.put("received by member 1", "SELECT COUNT(*) FROM rolling_messages WHERE recipient_member_id = 1");
+        checks.put("max received by others", "SELECT COALESCE(MAX(c), 0) FROM (SELECT COUNT(*) c FROM rolling_messages WHERE recipient_member_id <> 1 GROUP BY recipient_member_id) x");
+        checks.put("self messages", "SELECT COUNT(*) FROM rolling_messages WHERE sender_member_id = recipient_member_id");
+        checks.put("duplicate requestIds", "SELECT COUNT(*) - COUNT(DISTINCT request_id) FROM rolling_messages");
+        checks.put("scale bodies not 300 chars", "SELECT COUNT(*) FROM rolling_messages WHERE " + IS_SCALE + " AND CHAR_LENGTH(body) <> " + SCALE_BODY_LENGTH);
+        try (var db = target()) {
+            db.setReadOnly(true);
+            for (var c : checks.entrySet()) System.out.println(c.getKey() + " = " + count(db, c.getValue()));
+        }
+    }
+
+    private static void scaleClear() throws Exception {
+        try (var db = target(); var s = db.createStatement()) {
+            int deleted = s.executeUpdate("DELETE FROM rolling_messages WHERE " + IS_SCALE);
+            analyzeMessages(db);
+            System.out.println("Deleted " + deleted + " scale messages from isolated test DB. Seed and write-test messages kept.");
+        }
+        scaleStatus();
+    }
+
+    /**
+     * 대량 삽입·삭제 직후에는 인덱스 통계가 낡아 옵티마이저가 받는 사람 인덱스 대신 보낸 사람 인덱스로 전체를 훑었다(10만 건, 227ms).
+     * 조건마다 같은 출발점에서 재기 위해 통계를 바로 다시 계산한다. 테스트 DB에서만 실행된다.
+     */
+    private static void analyzeMessages(Connection db) throws Exception {
+        db.setAutoCommit(true);
+        try (var s = db.createStatement(); var rs = s.executeQuery("ANALYZE TABLE rolling_messages, members")) {
+            while (rs.next()) require(!"error".equalsIgnoreCase(rs.getString("Msg_type")), "ANALYZE failed: " + rs.getString("Msg_text"));
         }
     }
 
@@ -279,11 +379,11 @@ public final class LoadTestDataTool {
                 "SELECT COUNT(*) FROM (SELECT ballot_id FROM ballot_answers GROUP BY ballot_id HAVING COUNT(DISTINCT category_id) <> COUNT(*)) x");
         checks.put("ballots by ineligible (OB) members",
                 "SELECT COUNT(*) FROM ballots b JOIN members m ON m.id=b.voter_member_id WHERE m.role='OB'");
-        // 롤링페이퍼: 시드(id 1~800) 이후에 추가된 메시지만 본다
-        checks.put("messages added", "SELECT COUNT(*) FROM rolling_messages WHERE id > 800");
-        checks.put("distinct requestIds added", "SELECT COUNT(DISTINCT request_id) FROM rolling_messages WHERE id > 800");
-        checks.put("added self messages", "SELECT COUNT(*) FROM rolling_messages WHERE id > 800 AND sender_member_id = recipient_member_id");
-        checks.put("added messages to member 1", "SELECT COUNT(*) FROM rolling_messages WHERE id > 800 AND recipient_member_id = 1");
+        // 롤링페이퍼: 시드(id 1~800) 이후에 추가된 메시지만 본다. scale-seed 대량 데이터는 제외한다
+        checks.put("messages added", "SELECT COUNT(*) FROM rolling_messages WHERE id > 800 AND " + NOT_SCALE);
+        checks.put("distinct requestIds added", "SELECT COUNT(DISTINCT request_id) FROM rolling_messages WHERE id > 800 AND " + NOT_SCALE);
+        checks.put("added self messages", "SELECT COUNT(*) FROM rolling_messages WHERE id > 800 AND " + NOT_SCALE + " AND sender_member_id = recipient_member_id");
+        checks.put("added messages to member 1", "SELECT COUNT(*) FROM rolling_messages WHERE id > 800 AND " + NOT_SCALE + " AND recipient_member_id = 1");
         checks.put("open transactions", "SELECT COUNT(*) FROM information_schema.innodb_trx");
         checks.put("injected fault triggers", "SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema=DATABASE() AND trigger_name='" + FAULT_TRIGGER + "'");
         try (var db = target()) {
