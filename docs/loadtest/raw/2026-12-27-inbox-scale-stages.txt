@@ -1,0 +1,46 @@
+started=2026-12-27T00:07:59+0900 vus=5 duration=3m commit=ab1cf9a
+c0-base status: messages total = 800
+c0-base status: scale messages = 0
+c0-base status: received by member 1 = 400
+c0-base status: max received by others = 13
+c0-base status: self messages = 0
+c0-base status: duplicate requestIds = 0
+c0-base status: scale bodies not 300 chars = 0
+c0-base explain member1: EXPLAIN: -> Nested loop inner join (cost=200 rows=400) (actual time=0.578..0.884 rows=400 loops=1)  -> Index lookup on m using idx_rolling_recipient_created (recipient_member_id = 1) (reverse) (cost=60 rows=400) (actual time=0.402..0.63 rows=400 loops=1) 
+c0-base explain member2: EXPLAIN: -> Nested loop inner join (cost=9.1 rows=13) (actual time=0.0434..0.0608 rows=13 loops=1)  -> Index lookup on m using idx_rolling_recipient_created (recipient_member_id = 2) (reverse) (cost=4.55 rows=13) (actual time=0.038..0.0527 rows=13 loops=1) 
+c0-base heavy run=.local/loadtest/runs/20261227-000813
+c0-base light run=.local/loadtest/runs/20261227-001119
+c1-heavy1k status: messages total = 1400
+c1-heavy1k status: scale messages = 600
+c1-heavy1k status: received by member 1 = 1000
+c1-heavy1k status: max received by others = 13
+c1-heavy1k status: self messages = 0
+c1-heavy1k status: duplicate requestIds = 0
+c1-heavy1k status: scale bodies not 300 chars = 0
+c1-heavy1k explain member1: EXPLAIN: -> Nested loop inner join (cost=484 rows=1000) (actual time=0.304..1.4 rows=1000 loops=1)  -> Index lookup on m using idx_rolling_recipient_created (recipient_member_id = 1) (reverse) (cost=134 rows=1000) (actual time=0.286..0.952 rows=1000 loops=1) 
+c1-heavy1k explain member2: EXPLAIN: -> Nested loop inner join (cost=9.1 rows=13) (actual time=0.0294..0.0463 rows=13 loops=1)  -> Index lookup on m using idx_rolling_recipient_created (recipient_member_id = 2) (reverse) (cost=4.55 rows=13) (actual time=0.0204..0.0345 rows=13 loops=1) 
+c1-heavy1k heavy run=.local/loadtest/runs/20261227-001442
+c1-heavy1k light run=.local/loadtest/runs/20261227-001751
+c2-heavy10k status: messages total = 10400
+c2-heavy10k status: scale messages = 9600
+c2-heavy10k status: received by member 1 = 10000
+c2-heavy10k status: max received by others = 13
+c2-heavy10k status: self messages = 0
+c2-heavy10k status: duplicate requestIds = 0
+c2-heavy10k status: scale bodies not 300 chars = 0
+c2-heavy10k explain member1: EXPLAIN: -> Nested loop inner join (cost=2803 rows=5605) (actual time=2.21..14.9 rows=10000 loops=1)  -> Index lookup on m using idx_rolling_recipient_created (recipient_member_id = 1) (reverse) (cost=841 rows=5605) (actual time=2.19..9.58 rows=10000 loops=1) 
+c2-heavy10k explain member2: EXPLAIN: -> Nested loop inner join (cost=9.1 rows=13) (actual time=0.0257..0.043 rows=13 loops=1)  -> Index lookup on m using idx_rolling_recipient_created (recipient_member_id = 2) (reverse) (cost=4.55 rows=13) (actual time=0.0211..0.0356 rows=13 loops=1) 
+c2-heavy10k heavy run=.local/loadtest/runs/20261227-002112
+c2-heavy10k light run=.local/loadtest/runs/20261227-002419
+c3-total100k status: messages total = 100000
+c3-total100k status: scale messages = 99200
+c3-total100k status: received by member 1 = 10000
+c3-total100k status: max received by others = 2729
+c3-total100k status: self messages = 0
+c3-total100k status: duplicate requestIds = 0
+c3-total100k status: scale bodies not 300 chars = 0
+c3-total100k explain member1: EXPLAIN: -> Nested loop inner join (cost=11551 rows=20494) (actual time=1.12..14.9 rows=10000 loops=1)  -> Index lookup on m using idx_rolling_recipient_created (recipient_member_id = 1) (reverse) (cost=4379 rows=20494) (actual time=1.09..9.28 rows=10000 loops=1) 
+c3-total100k explain member2: EXPLAIN: -> Nested loop inner join (cost=1910 rows=2729) (actual time=0.249..5.1 rows=2729 loops=1)  -> Index lookup on m using idx_rolling_recipient_created (recipient_member_id = 2) (reverse) (cost=955 rows=2729) (actual time=0.243..4.56 rows=2729 loops=1) 
+c3-total100k heavy run=.local/loadtest/runs/20261227-002748
+c3-total100k light run=.local/loadtest/runs/20261227-003054
+finished=2026-12-27T00:34:05+0900 (scale data cleared)

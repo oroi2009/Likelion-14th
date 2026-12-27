@@ -1,0 +1,6 @@
+vus=5 duration=3m script=loadtest/k6/inbox-scale.js jfr=off
+started=2026-12-27T00:14:42+0900
+commit=ab1cf9a dirty_files=2
+app_pid=2078
+app_args=--spring.jpa.hibernate.ddl-auto=validate 
+finished=2026-12-27T00:17:50+0900 k6_exit=0 requests_logged=843

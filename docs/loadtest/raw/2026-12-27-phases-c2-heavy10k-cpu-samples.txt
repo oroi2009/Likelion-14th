@@ -1,0 +1,6 @@
+# c2 heavy(회원 1, 1만 건), JFR 끔, 5 VU 60초 실행 중 20초 이후 8초 간격 3회 샘플
+# docker stats: 테스트 MySQL 컨테이너 내부 CPU / ps: 앱 JVM·k6 / top: 맥 전체 상위 프로세스 (%는 코어 1개 = 100%)
+샘플1: mysql 컨테이너 7.8% | 앱 java(ps) 38.7% | k6 3.5% | top: kernel_task 61.5, QEMULauncher 47.4, com.docker.backend 43.2, com.apple.Virtualization 33.9, java 9.5
+샘플2: mysql 컨테이너 14.8% | 앱 java(ps) 14.7% | k6 3.7% | top: kernel_task 79.5, QEMULauncher 41.7, com.docker.backend 30.6, com.apple.Virtualization 19.1, java 11.1
+샘플3: mysql 컨테이너 16.1% | 앱 java(ps) 17.6% | k6 5.2% | top: kernel_task 66.0, com.docker.backend 43.0, QEMULauncher 40.3, com.apple.Virtualization 33.4, java 8.7
+# ps의 pcpu는 프로세스 수명 평균에 가까운 값, top은 직전 구간 값이다

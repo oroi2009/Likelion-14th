@@ -63,7 +63,7 @@ sourceSets {
 
 tasks.register('loadtestData', JavaExec) {
     group = 'verification'
-    description = 'Isolated MySQL fixtures: export, prepare, init, seed, verify, run'
+    description = 'Isolated MySQL fixtures: export, prepare, init, seed, verify, run, scale-seed, scale-status, scale-clear'
     dependsOn tasks.named('bootJar'), tasks.named('loadtestClasses')
     classpath = sourceSets.loadtest.runtimeClasspath
     mainClass = 'org.hansung.likelion14th.loadtest.LoadTestDataTool'
@@ -78,5 +78,15 @@ tasks.register('loadtestTail', JavaExec) {
     classpath = sourceSets.loadtest.runtimeClasspath
     mainClass = 'org.hansung.likelion14th.loadtest.TailLatencyReport'
     // 앞부분 워밍업 요청 수 (기본 18). 집중 제출 실험처럼 워밍업이 없으면 -Pwarmup=0
+    if (project.hasProperty('warmup')) systemProperty 'warmup', project.property('warmup')
+}
+
+tasks.register('loadtestPhases', JavaExec) {
+    group = 'verification'
+    description = 'Phase breakdown: CPU/native/allocation JFR samples inside each request window (args: run directory)'
+    dependsOn tasks.named('loadtestClasses')
+    classpath = sourceSets.loadtest.runtimeClasspath
+    mainClass = 'org.hansung.likelion14th.loadtest.PhaseProfileReport'
+    // 앞부분 워밍업 요청 수 (기본 10, inbox-scale.js heavy 기준). light는 -Pwarmup=30
     if (project.hasProperty('warmup')) systemProperty 'warmup', project.property('warmup')
 }
