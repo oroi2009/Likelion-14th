@@ -31,7 +31,7 @@ public class InMemoryCacheStore implements CacheStore {
     @Override
     public void delete(String key) {
         calls++;
-        fail(failing);
+        fail(failing || failingWrites);
         values.remove(key);
     }
 

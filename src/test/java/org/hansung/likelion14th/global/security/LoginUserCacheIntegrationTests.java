@@ -61,6 +61,20 @@ class LoginUserCacheIntegrationTests {
             registersObAndReadsProjectsImmediately();
         }
 
+        @DisplayName("local: OB가 아닌 역할은 캐시에 올라간 뒤에도 OB 전용 API가 403이다")
+        @Test
+        void cachedNonObStaysForbidden() throws Exception {
+            // given
+            mvc.perform(post("/api/members/me").header("Authorization", "Bearer " + token).contentType("application/json")
+                    .content("{\"displayName\":\"후배\",\"role\":\"MEMBER\",\"part\":\"BACKEND\"}")).andExpect(status().isCreated());
+            // when: 첫 요청이 캐시를 채우고 두 번째는 캐시에서 읽는다
+            var first = mvc.perform(get("/api/projects").header("Authorization", "Bearer " + token));
+            var cached = mvc.perform(get("/api/projects").header("Authorization", "Bearer " + token));
+            // then
+            first.andExpect(status().isForbidden());
+            cached.andExpect(status().isForbidden());
+        }
+
         @DisplayName("local: 캐시된 계정이 지워져도 TTL 동안은 인증된다(ADR-0012가 받아들인 지연)")
         @Test
         void deletedUserStaysWithinTtl() throws Exception {

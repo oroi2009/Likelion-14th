@@ -65,7 +65,9 @@ public class LoginUserResolver {
         this.mode = ttl.isZero() ? Mode.DB : mode;
         this.ttl = ttl;
         this.nanoClock = nanoClock;
-        log.info("Auth user cache mode={} ttl={}", this.mode.name().toLowerCase(Locale.ROOT), ttl);
+        // 키 접두사도 남긴다. redis 모드에서 CACHE_KEY_PREFIX를 빠뜨리면 기본값(likelion14:local)이 보인다.
+        log.info("Auth user cache mode={} ttl={} key={}", this.mode.name().toLowerCase(Locale.ROOT), ttl,
+                this.mode == Mode.REDIS ? redis.key("auth:v1:user:{userId}") : "-");
     }
 
     private static Mode parse(String mode) {
@@ -141,12 +143,16 @@ public class LoginUserResolver {
             }
             case ERROR -> count("redis", "redis_error");
             case SKIPPED -> count("redis", "skipped");
-            case MISS -> { }
+            case MISS -> count("redis", "miss");
         }
         var loaded = load(userId, "redis");
         // 읽기가 실패했으면 쓰기도 하지 않는다(timeout이 두 번 쌓이지 않게).
-        if (!lookup.unavailable() && loaded.filter(LoginUser::hasProfile).isPresent()) {
+        if (lookup.unavailable()) return loaded;
+        if (loaded.filter(LoginUser::hasProfile).isPresent()) {
             redis.set(key, encode(loaded.get()), ttl);
+        } else if (lookup.status() == RedisCache.Status.HIT) {
+            // 읽을 수 없는 값을 덮어쓸 새 값이 없다(계정·프로필 없음). 남겨 두면 TTL까지 매번 decode_error가 난다.
+            redis.delete(key);
         }
         return loaded;
     }
@@ -183,7 +189,7 @@ public class LoginUserResolver {
     private void count(String store, String result) {
         counters.computeIfAbsent(store + ":" + result, ignored -> Counter.builder(METRIC)
                 .tag("store", store).tag("result", result)
-                .description("JWT 사용자 확인 결과(cache_hit, db, redis_error, decode_error, skipped, evict_error)")
+                .description("JWT 사용자 확인 결과(cache_hit, miss, db, redis_error, decode_error, skipped, evict_error)")
                 .register(registry)).increment();
     }
 

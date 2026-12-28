@@ -39,6 +39,13 @@ class LoginUserResolverTests {
         return counter == null ? 0 : counter.count();
     }
 
+    @org.junit.jupiter.api.BeforeEach
+    void connect() {
+        // 차단기는 첫 연결 시험이 성공해야 닫힌다
+        redis.get("warmup");
+        store.calls = 0;
+    }
+
     @AfterEach
     void clearTransaction() {
         if (TransactionSynchronizationManager.isSynchronizationActive()) TransactionSynchronizationManager.clearSynchronization();
@@ -141,6 +148,46 @@ class LoginUserResolverTests {
             assertThat(store.values.get(KEY)).isEqualTo("{\"memberId\":12,\"role\":\"OB\"}");
         }
         assertThat(count("redis", "decode_error")).isEqualTo(3);
+    }
+
+    @DisplayName("읽을 수 없는 값인데 계정·프로필이 없어 덮어쓸 수 없으면 지운다")
+    @Test
+    void unreadableValueWithoutReplacementIsDeleted() {
+        // given
+        when(users.findLoginUser(7L)).thenReturn(Optional.of(NO_PROFILE));
+        store.values.put(KEY, "not-json");
+        // when
+        var result = resolver(Mode.REDIS, Duration.ofSeconds(60)).resolve(7L);
+        // then
+        assertThat(result).contains(NO_PROFILE);
+        assertThat(store.values).doesNotContainKey(KEY);
+    }
+
+    @DisplayName("캐시에 없으면 miss와 db를 함께 센다")
+    @Test
+    void countsMiss() {
+        // given
+        when(users.findLoginUser(7L)).thenReturn(Optional.of(OB));
+        // when
+        resolver(Mode.REDIS, Duration.ofSeconds(60)).resolve(7L);
+        // then
+        assertThat(count("redis", "miss")).isEqualTo(1);
+        assertThat(count("redis", "db")).isEqualTo(1);
+    }
+
+    @DisplayName("트랜잭션이 롤백되면 무효화하지 않는다")
+    @Test
+    void doesNotEvictOnRollback() {
+        // given
+        store.values.put(KEY, "{\"memberId\":12,\"role\":\"OB\"}");
+        var resolver = resolver(Mode.REDIS, Duration.ofSeconds(60));
+        TransactionSynchronizationManager.initSynchronization();
+        // when
+        resolver.evictAfterCommit(7L);
+        TransactionSynchronizationManager.getSynchronizations()
+                .forEach(sync -> sync.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
+        // then
+        assertThat(store.values).containsKey(KEY);
     }
 
     @DisplayName("local: TTL 안에는 메모리에서, TTL이 지나면 DB에서 다시 읽는다")

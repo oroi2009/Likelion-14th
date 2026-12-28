@@ -42,6 +42,6 @@ public class ProjectService {
 
     // 인증 필터가 채운 역할로 확인한다. 캐시를 켜면 최대 TTL 전의 역할이다(ADR-0012).
     private void requireOb(LoginUser user) {
-        if (!user.is(MemberRole.OB)) throw new BaseException(ErrorResponseCode.ACCESS_DENIED_REQUEST);
+        if (user == null || !user.is(MemberRole.OB)) throw new BaseException(ErrorResponseCode.ACCESS_DENIED_REQUEST);
     }
 }

@@ -17,7 +17,8 @@ public record LoginUser(Long userId, Long memberId, MemberRole role) {
         return memberId != null;
     }
 
+    /** 프로필이 없으면 어떤 역할로도 false다. */
     public boolean is(MemberRole expected) {
-        return role == expected;
+        return expected != null && role == expected;
     }
 }
