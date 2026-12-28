@@ -7,11 +7,11 @@ import org.hansung.likelion14th.domain.project.repository.ProjectImageRepository
 import org.hansung.likelion14th.domain.project.exception.ProjectErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.hansung.likelion14th.domain.member.entity.MemberRole;
-import org.hansung.likelion14th.domain.member.repository.MemberRepository;
 import org.hansung.likelion14th.domain.project.dto.response.ProjectSummaryResponse;
 import org.hansung.likelion14th.domain.project.repository.ProjectRepository;
 import org.hansung.likelion14th.global.exception.BaseException;
 import org.hansung.likelion14th.global.response.code.ErrorResponseCode;
+import org.hansung.likelion14th.global.security.LoginUser;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,20 +19,19 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ProjectService {
-    private final MemberRepository members;
     private final ProjectRepository projects;
     private final ProjectImageUrlResolver imageUrls;
     private final ProjectImageRepository images;
 
-    public List<ProjectSummaryResponse> getProjects(Long userId) {
-        requireOb(userId);
+    public List<ProjectSummaryResponse> getProjects(LoginUser user) {
+        requireOb(user);
         return projects.findCards().stream()
                 .map(project -> ProjectSummaryResponse.of(project, imageUrls.resolve(project.getObjectKey())))
                 .toList();
     }
 
-    public ProjectDetailResponse getProject(Long userId, Long projectId) {
-        requireOb(userId);
+    public ProjectDetailResponse getProject(LoginUser user, Long projectId) {
+        requireOb(user);
         var project = projects.findById(projectId)
                 .orElseThrow(() -> new BaseException(ProjectErrorCode.PROJECT_NOT_FOUND));
         var imageList = images.findByProjectIdOrderBySortOrderAscIdAsc(projectId).stream()
@@ -41,9 +40,8 @@ public class ProjectService {
         return ProjectDetailResponse.of(project, imageList);
     }
 
-    private void requireOb(Long userId) {
-        var member = members.findByUserId(userId)
-                .orElseThrow(() -> new BaseException(ErrorResponseCode.ACCESS_DENIED_REQUEST));
-        if (member.getRole() != MemberRole.OB) throw new BaseException(ErrorResponseCode.ACCESS_DENIED_REQUEST);
+    // 인증 필터가 채운 역할로 확인한다. 캐시를 켜면 최대 TTL 전의 역할이다(ADR-0012).
+    private void requireOb(LoginUser user) {
+        if (!user.is(MemberRole.OB)) throw new BaseException(ErrorResponseCode.ACCESS_DENIED_REQUEST);
     }
 }

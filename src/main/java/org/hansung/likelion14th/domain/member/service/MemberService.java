@@ -9,6 +9,7 @@ import org.hansung.likelion14th.domain.member.repository.MemberRepository;
 import org.hansung.likelion14th.domain.user.repository.UserRepository;
 import org.hansung.likelion14th.global.exception.BaseException;
 import org.hansung.likelion14th.global.response.code.ErrorResponseCode;
+import org.hansung.likelion14th.global.security.LoginUserResolver;
 import org.hansung.likelion14th.domain.member.exception.MemberErrorCode;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -22,6 +23,7 @@ import java.util.Locale;
 public class MemberService {
     private final MemberRepository members;
     private final UserRepository users;
+    private final LoginUserResolver loginUsers;
 
     public ProfileResponse get(Long userId) {
         return members.findByUserId(userId)
@@ -44,7 +46,10 @@ public class MemberService {
         var member = Member.create(user, request.displayName(), ob ? null : 14,
                 request.role(), request.part());
         try {
-            return ProfileResponse.from(members.saveAndFlush(member));
+            var saved = members.saveAndFlush(member);
+            // 프로필 없는 계정은 캐시하지 않으므로 보험이다. 커밋된 뒤에만 지우고, 실패해도 가입은 유지한다.
+            loginUsers.evictAfterCommit(userId);
+            return ProfileResponse.from(saved);
         } catch (DataIntegrityViolationException exception) {
             // 사전 조회 이후 동시에 제출된 경우에도 DB UNIQUE가 최종 보장한다.
             // 다른 FK/제약 오류까지 중복 프로필로 숨기지 않는다.

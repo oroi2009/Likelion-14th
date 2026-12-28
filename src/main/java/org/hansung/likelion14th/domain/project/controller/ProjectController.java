@@ -38,12 +38,12 @@ public class ProjectController {
 
     @GetMapping
     public SuccessResponse<List<ProjectSummaryResponse>> getProjects(@AuthenticationPrincipal LoginUser user) {
-        return SuccessResponse.ok(projects.getProjects(user.userId()));
+        return SuccessResponse.ok(projects.getProjects(user));
     }
 
     @GetMapping("/{projectId}")
     public SuccessResponse<ProjectDetailResponse> getProject(@AuthenticationPrincipal LoginUser user,
             @PathVariable @Positive Long projectId) {
-        return SuccessResponse.ok(projects.getProject(user.userId(), projectId));
+        return SuccessResponse.ok(projects.getProject(user, projectId));
     }
 }
