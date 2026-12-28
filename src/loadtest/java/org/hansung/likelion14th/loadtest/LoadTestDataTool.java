@@ -125,6 +125,12 @@ public final class LoadTestDataTool {
             writeJson("credentials.json", credentials);
         }
         write("mysql.env", "MYSQL_DATABASE=likelion_loadtest\nMYSQL_ROOT_HOST=%\nMYSQL_ROOT_PASSWORD=" + credentials.get("password") + "\n");
+        // 테스트 Redis(compose.loadtest.yml) 비밀번호. 없을 때만 만들어 기존 컨테이너와 어긋나지 않게 한다
+        if (!Files.exists(LOCAL.resolve("redis.env"))) {
+            byte[] redis = new byte[24];
+            new SecureRandom().nextBytes(redis);
+            write("redis.env", "REDIS_PASSWORD=" + HexFormat.of().formatHex(redis) + "\n");
+        }
         var overrides = new HashMap<String, String>();
         overrides.put("DATABASE_URL", URL);
         overrides.put("DATABASE_USERNAME", "root");

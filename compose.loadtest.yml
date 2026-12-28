@@ -16,5 +16,22 @@ services:
       interval: 3s
       timeout: 3s
       retries: 40
+  # 캐시 전용 Redis (이슈 #27). 로컬에서만 접속, 비밀번호 필수, 디스크에 저장하지 않음.
+  redis:
+    image: redis:8.2-alpine
+    container_name: likelion-loadtest-redis
+    labels:
+      org.likelion.purpose: isolated-loadtest
+    env_file:
+      - ./.local/loadtest/redis.env
+    ports:
+      - "127.0.0.1:16379:6379"
+    # 캐시이므로 영속성(RDB·AOF)을 끈다. 메모리 한도를 넘으면 오래 안 쓴 키부터 버린다.
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --save '' --appendonly no --maxmemory 64mb --maxmemory-policy allkeys-lru"]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
 volumes:
   loadtest-mysql:
