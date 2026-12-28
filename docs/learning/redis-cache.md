@@ -171,3 +171,25 @@ docker exec -it likelion-loadtest-redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" r
 
 - 설정: Redis 8.2, `127.0.0.1:16379`, 비밀번호는 `.local/loadtest/redis.env`(커밋 안 함), 영속성 끔, `maxmemory 64mb`, `allkeys-lru`
 - 운영 Redis는 아직 없다. 운영 반영 여부는 측정 후 정한다(이슈 #27 고민할 점)
+
+## 13. 앱에서 직접 확인: 인증 정보 캐시 (ADR-0012)
+
+테스트 앱을 `redis` 모드로 띄우고 실제 Redis로 확인했다. 재현: `sh loadtest/redis/auth-cache-check.sh`
+
+```bash
+sh gradlew loadtestData --args="run --app.cache.auth.mode=redis"   # db | local | redis
+```
+
+| 확인 | 결과 |
+| --- | --- |
+| 첫 요청 | DB에서 읽고 `likelion14:loadtest:auth:v1:user:35` = `{"memberId":35,"role":"OB"}`, TTL 60초로 저장 |
+| 다음 요청 5번 | `cache_hit` +5, DB 확인 +0 |
+| OB가 아닌 계정(대표) | 캐시가 있어도 403. 값은 `{"memberId":1,"role":"REP"}` |
+| **응답 없음** (`docker pause`) | 처음 5번은 요청마다 **약 0.11~0.13초**(명령 timeout 100ms를 기다린 뒤 DB). 5번 연속 실패로 차단기가 열린 뒤에는 **약 0.01초**(Redis를 부르지 않음) |
+| 되살린 뒤 | 10초 동안은 계속 건너뛴다. 11초 뒤 요청 하나가 시험으로 Redis를 불러 성공했고 차단기가 닫혔다 |
+| **정지** (`docker stop`) | 연결이 끊긴 상태라 명령이 **바로 실패**(약 0.01~0.03초)하고 DB로 갔다. 다시 켜자 Lettuce가 스스로 재연결했고, 비어 있던 키가 다시 채워졌다 |
+
+- **응답 없음이 정지보다 나쁘다.** 정지는 즉시 실패하지만 응답 없음은 timeout만큼 기다린다. 그래서 timeout을 짧게 두고, 차단기로 기다리는 횟수 자체를 줄인다
+- 연결이 끊긴 동안 명령을 쌓아 두지 않게 Lettuce를 `REJECT_COMMANDS`로 설정했다(기본은 쌓아 두고 재연결을 기다림)
+- 지표: `auth_user_check_total{store, result}`(`cache_hit`, `db`, `redis_error`, `skipped`, `decode_error`, `evict_error`), `cache_redis_circuit_open`(열림 1)
+- 프로필 등록 전 계정은 보관하지 않는다. 등록 직후 403이 남는 경쟁을 없애기 위해서다(ADR-0012)
