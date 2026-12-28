@@ -191,5 +191,19 @@ sh gradlew loadtestData --args="run --app.cache.auth.mode=redis"   # db | local 
 
 - **응답 없음이 정지보다 나쁘다.** 정지는 즉시 실패하지만 응답 없음은 timeout만큼 기다린다. 그래서 timeout을 짧게 두고, 차단기로 기다리는 횟수 자체를 줄인다
 - 연결이 끊긴 동안 명령을 쌓아 두지 않게 Lettuce를 `REJECT_COMMANDS`로 설정했다(기본은 쌓아 두고 재연결을 기다림)
-- 지표: `auth_user_check_total{store, result}`(`cache_hit`, `db`, `redis_error`, `skipped`, `decode_error`, `evict_error`), `cache_redis_circuit_open`(열림 1)
+- 지표: `auth_user_check_total{store, result}`(`cache_hit`, `miss`, `db`, `redis_error`, `skipped`, `decode_error`, `evict_error`), `cache_redis_failure_total{command}`, `cache_redis_circuit_open`(닫히지 않았으면 1)
 - 프로필 등록 전 계정은 보관하지 않는다. 등록 직후 403이 남는 경쟁을 없애기 위해서다(ADR-0012)
+
+### 13-1. 교차 검증으로 찾은 것: 시작 직후 Redis가 응답하지 않으면
+
+앱을 켤 때 이미 Redis가 응답하지 않는(`docker pause`) 상태에서 동시 요청 50건을 보냈다.
+
+| 차단기 시작 상태 | 결과 (50건 모두 200) |
+| --- | --- |
+| 닫힘 (처음 구현) | p50 5.5초, **최대 10.3초** |
+| 시험 상태 (수정 후) | p50 0.44초, **최대 0.59초**. Redis 오류 1건, 나머지는 건너뜀 |
+
+- 원인: 연결이 아직 없으면 Spring Data Redis가 **잠금을 잡고** 공유 연결을 만든다. 차단기가 열리기 전(5회 실패 전)에 통과한 50건이 모두 이 잠금 앞에 줄을 서서 차례로 connect-timeout(200ms)을 기다렸다. 50 × 0.2초 ≈ 10초
+- 이미 연결된 뒤의 응답 없음(13절)은 요청들이 같은 연결로 **동시에** 기다리므로 timeout(100ms) 한 번이면 된다. 연결 전과 후의 장애 모양이 다르다
+- 수정: 차단기를 "시험 상태"로 시작한다. 첫 요청 하나만 연결해 보고, 성공해야 다른 요청이 Redis를 쓴다
+- Antigravity가 "가능성 있음"으로 지적한 항목이었다. 직접 재 보니 예상보다 심했다. 지적은 그대로 믿지도 버리지도 말고 재 본다
