@@ -1,0 +1,25 @@
+label=baseline started=2026-12-28T11:23:42+0900 commit=ea5dcf3 dirty_files=3
+app_args=--spring.jpa.hibernate.ddl-auto=validate 
+== ② 닫힌 모델 (5 VU, 3m)
+run=.local/loadtest/runs/20261228-112342
+http_req_failed
+http_req_failed...........................: 0.00%  0 out of 978
+http_reqs.................................: 978    5.418155/s
+서버 시간(접근 로그, ms) | API | 건수 | p50 | p95 | p99 | max
+| GET /projects | 437 | 13.4 | 35.9 | 47.9 | 63.6 |
+| GET /projects/{id} | 448 | 14.1 | 39.8 | 54.0 | 64.0 |
+== ③ 열린 모델 (loadtest/k6/project-read.js, RATES=400,800,1200,1600,2000,2400)
+run=.local/loadtest/runs/20261228-112647
+target served/s   p50   p95   p99 non200 | app_cpu mysql_cpu  act  pend(max)
+   400      400    3.0    16    47      0 |     27%       21%  2.5     0(10)
+   800      798    3.2    38    89      0 |     27%       51%  5.3     2(30)
+  1200     1194   10.2   185   277      0 |     52%       97%  9.0    40(190)
+  1600     1236  145.2   296   420      0 |     59%      125% 10.0   190(190)
+  2000     1298  141.8   265   368      0 |     62%      123% 10.0   190(190)
+  2400     1231  147.9   289   384      0 |     62%      122% 10.0   190(190)
+borrows=366864 per_req=1.00 hold=7.05ms acquire=99.55ms (전체 366069요청)
+http_req_failed
+http_req_failed...........................: 0.00%  0 out of 366069
+http_reqs.................................: 366069 935.329477/s
+dropped_iterations........................: 127171 324.929958/s
+vus_max...................................: 1500   min=100         max=1500

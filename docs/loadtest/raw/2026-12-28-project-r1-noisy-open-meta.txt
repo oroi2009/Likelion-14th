@@ -1,0 +1,6 @@
+vus=5 duration=3m script=loadtest/k6/project-read.js jfr=off
+started=2026-12-28T00:57:38+0900
+commit=ea5dcf3 dirty_files=3
+app_pid=46850
+app_args=--spring.jpa.hibernate.ddl-auto=validate 
+finished=2026-12-28T01:04:16+0900 k6_exit=99 requests_logged=291830
