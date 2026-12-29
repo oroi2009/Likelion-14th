@@ -1,41 +1,42 @@
 package org.hansung.likelion14th.domain.project.service;
 
 import java.util.List;
-import org.hansung.likelion14th.domain.project.dto.response.ProjectDetailResponse;
-import org.hansung.likelion14th.domain.project.dto.response.ProjectImageResponse;
-import org.hansung.likelion14th.domain.project.repository.ProjectImageRepository;
-import org.hansung.likelion14th.domain.project.exception.ProjectErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.hansung.likelion14th.domain.member.entity.MemberRole;
+import org.hansung.likelion14th.domain.project.dto.response.ProjectDetailResponse;
+import org.hansung.likelion14th.domain.project.dto.response.ProjectImageResponse;
 import org.hansung.likelion14th.domain.project.dto.response.ProjectSummaryResponse;
-import org.hansung.likelion14th.domain.project.repository.ProjectRepository;
+import org.hansung.likelion14th.domain.project.exception.ProjectErrorCode;
 import org.hansung.likelion14th.global.exception.BaseException;
 import org.hansung.likelion14th.global.response.code.ErrorResponseCode;
 import org.hansung.likelion14th.global.security.LoginUser;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * 프로젝트 목록·상세 조회. 트랜잭션을 걸지 않는다(ADR-0013).
+ *
+ * <p>순서: 권한 확인 → 캐시({@link ProjectCache}) → 이미지 URL 조립. 권한이 없으면(403) DB 커넥션을 빌리지 않고,
+ * 캐시에 적중해도 빌리지 않는다. 미적중일 때만 {@link ProjectReader}가 읽기 전용 트랜잭션을 연다.
+ */
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 public class ProjectService {
-    private final ProjectRepository projects;
+    private final ProjectCache cache;
     private final ProjectImageUrlResolver imageUrls;
-    private final ProjectImageRepository images;
 
     public List<ProjectSummaryResponse> getProjects(LoginUser user) {
         requireOb(user);
-        return projects.findCards().stream()
-                .map(project -> ProjectSummaryResponse.of(project, imageUrls.resolve(project.getObjectKey())))
+        return cache.cards().cards().stream()
+                .map(card -> ProjectSummaryResponse.of(card, imageUrls.resolve(card.objectKey())))
                 .toList();
     }
 
     public ProjectDetailResponse getProject(LoginUser user, Long projectId) {
         requireOb(user);
-        var project = projects.findById(projectId)
+        var project = cache.detail(projectId)
                 .orElseThrow(() -> new BaseException(ProjectErrorCode.PROJECT_NOT_FOUND));
-        var imageList = images.findByProjectIdOrderBySortOrderAscIdAsc(projectId).stream()
-                .map(image -> ProjectImageResponse.of(image, imageUrls.resolve(image.getObjectKey())))
+        var imageList = project.images().stream()
+                .map(image -> ProjectImageResponse.of(image, imageUrls.resolve(image.objectKey())))
                 .toList();
         return ProjectDetailResponse.of(project, imageList);
     }
