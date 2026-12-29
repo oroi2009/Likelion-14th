@@ -207,3 +207,42 @@ sh gradlew loadtestData --args="run --app.cache.auth.mode=redis"   # db | local 
 - 이미 연결된 뒤의 응답 없음(13절)은 요청들이 같은 연결로 **동시에** 기다리므로 timeout(100ms) 한 번이면 된다. 연결 전과 후의 장애 모양이 다르다
 - 수정: 차단기를 "시험 상태"로 시작한다. 첫 요청 하나만 연결해 보고, 성공해야 다른 요청이 Redis를 쓴다
 - Antigravity가 "가능성 있음"으로 지적한 항목이었다. 직접 재 보니 예상보다 심했다. 지적은 그대로 믿지도 버리지도 말고 재 본다
+
+## 14. 앱에서 직접 확인: 프로젝트 조회 캐시 (ADR-0013)
+
+인증 캐시와 같은 cache-aside지만 **트랜잭션 경계**가 핵심이다. 재현: `sh loadtest/redis/project-cache-check.sh`
+
+```bash
+sh gradlew loadtestData --args="run --app.cache.project.enabled=true"
+```
+
+### 트랜잭션을 왜 서비스에서 뺐나
+
+```
+전: ProjectService(@Transactional) ─ 메서드에 들어가는 순간 커넥션을 빌림
+      requireOb → (403이어도 이미 빌림) → DB 조회
+
+후: ProjectService(트랜잭션 없음)
+      requireOb → 403이면 끝 (커넥션 0)
+      ProjectCache.get → 적중이면 끝 (커넥션 0)
+                       → 미적중이면 ProjectReader(@Transactional) → 이때만 빌림
+```
+
+- 트랜잭션 안에서 캐시를 보면 적중해도 커넥션을 쥔다. Redis가 느리면 커넥션을 쥔 채 기다리므로 DB 풀이 먼저 바닥난다
+- `ProjectReader`를 **별도 빈**으로 뺀 이유: 같은 클래스 안에서 `this.load()`처럼 부르면 Spring 트랜잭션 프록시를 거치지 않아 `@Transactional`이 무시된다
+- 테스트로 확인: Hibernate 통계로 미적중은 트랜잭션 1·커넥션 1, 적중은 **트랜잭션 0·커넥션 0·SQL 0**(`ProjectCacheIntegrationTests`)
+
+### 실제 Redis 확인
+
+| 확인 | 결과 |
+| --- | --- |
+| 첫 요청 | 키 `likelion14:loadtest:project:v1:list`(1,004바이트), `...:detail:1`(1,633바이트), TTL 600초 |
+| 저장 값 | 이미지 URL 없음, `objectKey`만 |
+| 다음 요청(목록 7·상세 5) | `cache_hit`만 늘고 `db` +0. 응답은 첫 응답과 같다 |
+| OB가 아닌 계정 | 캐시가 있어도 403 |
+| `DEL` 후 | 다음 요청이 DB에서 다시 채움(TTL 600초) |
+| 응답 없음 (`docker pause`) | 처음 5번 약 0.11초(timeout 뒤 DB), 차단기가 열린 뒤 약 0.01초. 모두 200 |
+| 되살리고 11초 뒤 | 시험 요청이 성공해 다시 Redis에서 읽음 |
+
+- 장애 중에는 저장하지 않으므로, 장애 전에 있던 키는 그대로 남아 복구 뒤 바로 적중했다
+- 지표: `project_cache_total{kind, result}`

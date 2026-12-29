@@ -1,0 +1,18 @@
+label=r2-local-off started=2026-12-29T15:16:43+0900 commit=54886e0 dirty_files=19
+app_args=--spring.jpa.hibernate.ddl-auto=validate --app.cache.auth.mode=local --app.cache.project.enabled=false 
+== ③ 열린 모델 (loadtest/k6/project-read.js, RATES=800,1200,1600,2400,3200)
+run=.local/loadtest/runs/20261229-151643
+target served/s   p50   p95   p99 non200 | app_cpu mysql_cpu  act  pend(max)
+   800      776    3.1    59   176      0 |     60%       44%  5.6    10(77)
+  1200     1191    4.0   176   286      0 |     51%       67%  6.4    14(190)
+  1600     1277  125.4   356   636      0 |     67%      116%  9.8   166(190)
+  2400     1314  120.8   269   794      0 |     60%      125%  9.9   190(190)
+  3200     1541  120.1   236   312      0 |     70%      120%  9.9   190(190)
+borrows=245784 per_req=1.0015 hold=6.45ms acquire=93.35ms (전체 245406요청)
+auth_user_check_total: local:cache_hit=245028 local:db=378
+project_cache_total: detail:db=122528 list:db=122878
+http_req_failed
+http_req_failed...........................: 0.00%  0 out of 245406
+http_reqs.................................: 245406 1058.286183/s
+dropped_iterations........................: 107832 465.013552/s
+vus_max...................................: 1500   min=100         max=1500

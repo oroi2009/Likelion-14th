@@ -105,7 +105,7 @@ docker compose -f compose.loadtest.yml stop
 - `.local/loadtest/source.json`: 원본 스키마·카탈로그·집계 스냅샷
 - `.local/loadtest/credentials.json`, `mysql.env`: 테스트 전용 접속값, 운영 접속값 아님
 - `.local/loadtest/redis.env`: 테스트 Redis 비밀번호(`prepare`가 없을 때만 생성). Redis 사용법은 [Redis 학습 기록](../learning/redis-cache.md) 12절
-  - 테스트 앱은 `127.0.0.1:16379`, 키 접두사 `likelion14:loadtest`로만 연결한다(`prepare`가 설정, `run`이 시작 전에 확인). 인증 캐시 방식은 `run --app.cache.auth.mode=db|local|redis`로 고르고, `redis`면 테스트 Redis 컨테이너인지 먼저 확인한다
+  - 테스트 앱은 `127.0.0.1:16379`, 키 접두사 `likelion14:loadtest`로만 연결한다(`prepare`가 설정, `run`이 시작 전에 확인). 인증 캐시 방식은 `run --app.cache.auth.mode=db|local|redis`, 프로젝트 조회 캐시는 `run --app.cache.project.enabled=true|false`(TTL은 `--app.cache.project.ttl=`)로 고른다. Redis를 쓰는 설정이면 테스트 Redis 컨테이너인지 먼저 확인한다
 - `.local/loadtest/application.properties`: 테스트 전용 앱 설정, 기본 DDL 모드는 validate
 - `.local/loadtest/accounts.json`: userId/memberId/role/token. ID 1~34는 14기, 35~80은 OB
 - `.local/loadtest/award-request.json`: 가상 후보를 사용한 7개 답변 예시
