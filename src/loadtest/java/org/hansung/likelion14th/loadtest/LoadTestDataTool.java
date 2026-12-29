@@ -32,7 +32,8 @@ public final class LoadTestDataTool {
             "--spring.datasource.hikari.", "--spring.jpa.properties.hibernate.connection.", "--spring.jpa.open-in-view=");
     // 연결 대상과 무관한 앱 설정은 키 전체가 일치할 때만 허용한다 (FORBIDDEN_KEYS 검사 대상 아님).
     private static final List<String> EXPERIMENT_APP_KEYS = List.of("--app.auth.user-check-cache-ttl=", "--app.cache.auth.mode=",
-            "--app.cache.redis.breaker.failure-threshold=", "--app.cache.redis.breaker.open-duration=");
+            "--app.cache.redis.breaker.failure-threshold=", "--app.cache.redis.breaker.open-duration=",
+            "--app.cache.project.enabled=", "--app.cache.project.ttl=");
     private static final List<String> FORBIDDEN_KEYS = List.of("url", "user", "password", "jdbc", "host", "port", "data-source-class", "driver");
     private static final String CONTAINER = "likelion-loadtest-mysql";
     private static final String REDIS_CONTAINER = "likelion-loadtest-redis";
@@ -509,7 +510,8 @@ public final class LoadTestDataTool {
                 "Unexpected management bind; rerun prepare");
         require("127.0.0.1".equals(props.getProperty("spring.data.redis.host")) && REDIS_PORT.equals(props.getProperty("spring.data.redis.port"))
                 && "likelion14:loadtest".equals(props.getProperty("app.cache.redis.key-prefix")), "Unexpected Redis target; rerun prepare");
-        if (EXPERIMENT_ARGS.stream().anyMatch(arg -> arg.equals("--app.cache.auth.mode=redis"))) checkRedisContainer();
+        if (EXPERIMENT_ARGS.stream().anyMatch(arg -> arg.equals("--app.cache.auth.mode=redis") || arg.equals("--app.cache.project.enabled=true")))
+            checkRedisContainer();
         try (var probe = new ServerSocket(18080, 1, InetAddress.getByName("127.0.0.1"))) { /* reject occupied port */ }
         try (var probe = new ServerSocket(18081, 1, InetAddress.getByName("127.0.0.1"))) { /* reject occupied port */ }
         List<Path> jars;

@@ -92,5 +92,7 @@ if hb and ha:
     d = {k: ha[k] - hb[k] for k in ha}
     n = len(reqs)
     u, q = 'hikaricp_connections_usage_seconds_', 'hikaricp_connections_acquire_seconds_'
-    print(f'borrows={d[u + "count"]:.0f} per_req={d[u + "count"] / n:.2f} '
-          f'hold={1000 * d[u + "sum"] / d[u + "count"]:.2f}ms acquire={1000 * d[q + "sum"] / d[q + "count"]:.2f}ms (전체 {n}요청)')
+    uc, qc = d[u + "count"], d[q + "count"]
+    hold_s = f'{1000 * d[u + "sum"] / uc:.2f}ms' if uc > 0 else '0.00ms'
+    acq_s = f'{1000 * d[q + "sum"] / qc:.2f}ms' if qc > 0 else '0.00ms'
+    print(f'borrows={uc:.0f} per_req={uc / n:.4f} hold={hold_s} acquire={acq_s} (전체 {n}요청)')

@@ -18,6 +18,8 @@ LABEL=${LABEL:-baseline}
 VUS=${VUS:-5}
 DURATION=${DURATION:-3m}
 RATES=${RATES:-400,800,1200,1600,2000,2400}
+RAMP=${RAMP:-10s}
+HOLD=${HOLD:-50s}
 STEPS=${STEPS:-123}                       # 일부만: STEPS=3
 OPEN_SCRIPT=${OPEN_SCRIPT:-loadtest/k6/project-read.js}  # 맥 상태 비교용: loadtest/k6/read-arrival.js (실험 08)
 DB=likelion-loadtest-mysql
@@ -93,15 +95,34 @@ SAMPLER=$!
 DSTATS=$!
 trap 'kill $SAMPLER $DSTATS 2>/dev/null || true; rm -f "$SAMPLES" "$SAMPLES.mysql" "$SAMPLES.mysql.tmp"' EXIT
 
-curl -fsS "$PROM" | grep '^hikaricp_' > "$SAMPLES.before"
-RES=$(MODE=open RATES="$RATES" SCRIPT="$OPEN_SCRIPT" NO_JFR=1 sh loadtest/k6/run-traced.sh 2>&1 | tail -3)
+curl -fsS "$PROM" | grep -E '^(hikaricp_|auth_user_check_|project_cache_|cache_redis_)' > "$SAMPLES.before"
+RES=$(MODE=open RATES="$RATES" RAMP="$RAMP" HOLD="$HOLD" SCRIPT="$OPEN_SCRIPT" NO_JFR=1 sh loadtest/k6/run-traced.sh 2>&1 | tail -3)
 RUN=$(echo "$RES" | sed -n 's/^결과: //p')
-curl -fsS "$PROM" | grep '^hikaricp_' > "$RUN/hikari-after.txt"
+curl -fsS "$PROM" | grep -E '^(hikaricp_|auth_user_check_|project_cache_|cache_redis_)' > "$RUN/hikari-after.txt"
 mv "$SAMPLES.before" "$RUN/hikari-before.txt"
 kill $SAMPLER $DSTATS 2>/dev/null || true
 cp "$SAMPLES" "$RUN/samples.txt"
 echo "run=$RUN" >> "$OUT"
-python3 -I loadtest/k6/arrival-stages.py "$RUN" "$RATES" >> "$OUT"
+RAMP_S=$(echo "$RAMP" | sed 's/s$//')
+HOLD_S=$(echo "$HOLD" | sed 's/s$//')
+python3 -I loadtest/k6/arrival-stages.py "$RUN" "$RATES" "$RAMP_S" "$HOLD_S" >> "$OUT"
+python3 -I - "$RUN/hikari-before.txt" "$RUN/hikari-after.txt" >> "$OUT" <<'EOF'
+import re, sys
+def load(p):
+    d = {}
+    for l in open(p):
+        m = re.match(r'^(auth_user_check_total|project_cache_total|cache_redis_failure_total)\{([^}]*)\} (\S+)', l)
+        if m:
+            tags = dict(re.findall(r'(\w+)="([^"]*)"', m[2]))
+            k = (m[1], tags.get('store') or tags.get('kind') or tags.get('command') or '', tags.get('result', ''))
+            d[k] = float(m[3])
+    return d
+b, a = load(sys.argv[1]), load(sys.argv[2])
+for metric in ('auth_user_check_total', 'project_cache_total', 'cache_redis_failure_total'):
+    parts = [f'{k[1]}:{k[2]}={int(a[k]-b.get(k,0))}' for k in sorted(a) if k[0] == metric and a[k]-b.get(k,0) > 0]
+    if parts:
+        print(f'{metric}: ' + ' '.join(parts))
+EOF
 grep -E 'http_req_failed|http_reqs|dropped_iterations|vus_max' "$RUN/k6-summary.txt" | sed 's/^ *//' >> "$OUT"
 
 echo; echo "요약: $OUT"; cat "$OUT"
