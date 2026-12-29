@@ -1,0 +1,20 @@
+label=p1-redis-redis started=2026-12-29T14:53:41+0900 commit=54886e0 dirty_files=19
+app_args=--spring.jpa.hibernate.ddl-auto=validate --app.cache.auth.mode=redis --app.cache.project.enabled=true 
+
+== ① SQL 종류 (API마다 순차 20회, 워밍업 3회 뒤)
+-- GET /projects : 요청당 횟수, 문장
+-- GET /projects/1 : 요청당 횟수, 문장
+
+== ① DB 명령 수 (count-commands.sh, 20회)
+| API | 전체 | SELECT | SET | COMMIT | ROLLBACK |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| GET /api/projects | 0.1 | 0.1 | 0.0 | 0.0 | 0.0 |
+| GET /api/projects/1 | 0.1 | 0.1 | 0.0 | 0.0 | 0.0 |
+== ② 닫힌 모델 (5 VU, 1m)
+run=.local/loadtest/runs/20261229-145345
+http_req_failed
+http_req_failed...........................: 0.00%  0 out of 388
+http_reqs.................................: 388    6.425051/s
+서버 시간(접근 로그, ms) | API | 건수 | p50 | p95 | p99 | max
+| GET /projects | 151 | 10.7 | 31.3 | 138.5 | 138.6 |
+| GET /projects/{id} | 144 | 10.6 | 28.3 | 130.8 | 137.9 |

@@ -7,7 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.hansung.likelion14th.global.exception.BaseException;
 import org.hansung.likelion14th.global.jwt.exception.TokenInvalidException;
-import org.hansung.likelion14th.global.security.LoginUser;
+import org.hansung.likelion14th.global.security.LoginUserResolver;
 import org.hansung.likelion14th.global.security.SecurityErrorHandler;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -20,7 +20,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtTokenUtil jwtTokenUtil;
-    private final UserExistenceCache userExistence;
+    private final LoginUserResolver loginUsers;
     private final SecurityErrorHandler errorHandler;
 
     @Override
@@ -30,9 +30,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = jwtTokenUtil.resolveToken(request);
             if (token != null) {
                 Long userId = jwtTokenUtil.getUserId(token);
-                if (!userExistence.exists(userId)) throw new TokenInvalidException();
+                var loginUser = loginUsers.resolve(userId).orElseThrow(TokenInvalidException::new);
                 var authentication = new UsernamePasswordAuthenticationToken(
-                        new LoginUser(userId), null, List.of(new SimpleGrantedAuthority("ROLE_USER")));
+                        loginUser, null, List.of(new SimpleGrantedAuthority("ROLE_USER")));
                 authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                 var context = SecurityContextHolder.createEmptyContext();
                 context.setAuthentication(authentication);

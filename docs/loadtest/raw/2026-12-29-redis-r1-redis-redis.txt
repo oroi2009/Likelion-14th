@@ -1,0 +1,19 @@
+label=r1-redis-redis started=2026-12-29T15:03:52+0900 commit=54886e0 dirty_files=19
+app_args=--spring.jpa.hibernate.ddl-auto=validate --app.cache.auth.mode=redis --app.cache.project.enabled=true 
+== ③ 열린 모델 (loadtest/k6/project-read.js, RATES=800,1200,1600,2400,3200)
+run=.local/loadtest/runs/20261229-150352
+target served/s   p50   p95   p99 non200 | app_cpu mysql_cpu  act  pend(max)
+   800      800    0.7     2     4      0 |     54%        1%  0.0     0(0)
+  1200     1200    0.7     2     5      0 |     38%        1%  0.0     0(0)
+  1600     1551    1.9   218   373      0 |     78%       51%  3.6    68(190)
+  2400     2400    0.8     5    19      0 |     47%        3%  0.0     0(0)
+  3200     2548    1.5   186   289      0 |     75%       40%  3.3    63(190)
+borrows=64606 per_req=0.1983 hold=4.73ms acquire=88.50ms (전체 325773요청)
+auth_user_check_total: redis:cache_hit=293223 redis:db=32550 redis:miss=338 redis:redis_error=45 redis:skipped=32167
+project_cache_total: detail:cache_hit=146642 detail:db=16021 detail:miss=6 detail:redis_error=10 detail:skipped=16005 list:cache_hit=147075 list:db=16035 list:miss=1 list:redis_error=7 list:skipped=16027
+cache_redis_failure_total: get:=62
+http_req_failed
+http_req_failed...........................: 0.00%  0 out of 325773
+http_reqs.................................: 325773 1409.732403/s
+dropped_iterations........................: 27461  118.833241/s
+vus_max...................................: 1500   min=100         max=1500

@@ -31,9 +31,13 @@ public final class LoadTestDataTool {
     private static final List<String> EXPERIMENT_PREFIXES = List.of(
             "--spring.datasource.hikari.", "--spring.jpa.properties.hibernate.connection.", "--spring.jpa.open-in-view=");
     // 연결 대상과 무관한 앱 설정은 키 전체가 일치할 때만 허용한다 (FORBIDDEN_KEYS 검사 대상 아님).
-    private static final List<String> EXPERIMENT_APP_KEYS = List.of("--app.auth.user-check-cache-ttl=");
+    private static final List<String> EXPERIMENT_APP_KEYS = List.of("--app.auth.user-check-cache-ttl=", "--app.cache.auth.mode=",
+            "--app.cache.redis.breaker.failure-threshold=", "--app.cache.redis.breaker.open-duration=",
+            "--app.cache.project.enabled=", "--app.cache.project.ttl=");
     private static final List<String> FORBIDDEN_KEYS = List.of("url", "user", "password", "jdbc", "host", "port", "data-source-class", "driver");
     private static final String CONTAINER = "likelion-loadtest-mysql";
+    private static final String REDIS_CONTAINER = "likelion-loadtest-redis";
+    private static final String REDIS_PORT = "16379";
     private static final String URL = "jdbc:mysql://127.0.0.1:13306/likelion_loadtest?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=Asia/Seoul";
     private static final String STAMP = "2026-12-01 12:00:00";
     private static final List<String> TABLES = List.of("users", "members", "projects", "project_images", "award_categories",
@@ -125,6 +129,12 @@ public final class LoadTestDataTool {
             writeJson("credentials.json", credentials);
         }
         write("mysql.env", "MYSQL_DATABASE=likelion_loadtest\nMYSQL_ROOT_HOST=%\nMYSQL_ROOT_PASSWORD=" + credentials.get("password") + "\n");
+        // 테스트 Redis(compose.loadtest.yml) 비밀번호. 없을 때만 만들어 기존 컨테이너와 어긋나지 않게 한다
+        if (!Files.exists(LOCAL.resolve("redis.env"))) {
+            byte[] redis = new byte[24];
+            new SecureRandom().nextBytes(redis);
+            write("redis.env", "REDIS_PASSWORD=" + HexFormat.of().formatHex(redis) + "\n");
+        }
         var overrides = new HashMap<String, String>();
         overrides.put("DATABASE_URL", URL);
         overrides.put("DATABASE_USERNAME", "root");
@@ -139,6 +149,11 @@ public final class LoadTestDataTool {
         overrides.put("PROJECT_VOTING_STARTS_AT", "2020-01-01T00:00:00");
         overrides.put("PROJECT_VOTING_ENDS_AT", "2099-12-31T23:59:59");
         overrides.put("SESSION_COOKIE_SECURE", "false");
+        // 테스트 Redis만 가리킨다. 키 접두사도 운영과 다르게 둔다
+        overrides.put("REDIS_HOST", "127.0.0.1");
+        overrides.put("REDIS_PORT", REDIS_PORT);
+        overrides.put("REDIS_PASSWORD", properties(LOCAL.resolve("redis.env")).getProperty("REDIS_PASSWORD"));
+        overrides.put("CACHE_KEY_PREFIX", "likelion14:loadtest");
         var config = Files.readString(ROOT.resolve("src/main/resources/application.properties"))
                 .replaceAll("(?m)^spring.config.import=.*$", "spring.config.import=")
                 .replaceAll("(?m)^spring.jpa.hibernate.ddl-auto=.*$", "spring.jpa.hibernate.ddl-auto=validate")
@@ -461,10 +476,24 @@ public final class LoadTestDataTool {
         require(databaseMatched, "Wrong database name");
     }
 
+    /** Redis를 쓰는 실험은 테스트 컨테이너(루프백 16379)일 때만 시작한다. 장애 실험을 위해 멈춘 상태는 허용한다. */
+    private static void checkRedisContainer() throws Exception {
+        var command = new ProcessBuilder("docker", "inspect", REDIS_CONTAINER).start();
+        String output = new String(command.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        require(command.waitFor() == 0, "Test Redis container not available: docker compose -f compose.loadtest.yml up -d --no-deps redis");
+        var info = JSON.readTree(output).get(0);
+        var labels = info.path("Config").path("Labels");
+        require(labels.path("org.likelion.purpose").asText().equals("isolated-loadtest"), "Wrong Redis container label");
+        require(labels.path("com.docker.compose.project").asText().equals("likelion-loadtest"), "Wrong Redis Compose project");
+        var ports = info.path("HostConfig").path("PortBindings").path("6379/tcp");
+        require(ports.size() == 1 && ports.get(0).path("HostIp").asText().equals("127.0.0.1")
+                && ports.get(0).path("HostPort").asText().equals(REDIS_PORT), "Wrong Redis port binding");
+    }
+
     private static String experimentArg(String arg) {
         if (EXPERIMENT_APP_KEYS.stream().anyMatch(arg::startsWith)) return arg;
         require(arg.contains("=") && EXPERIMENT_PREFIXES.stream().anyMatch(arg::startsWith),
-                "Only --spring.datasource.hikari.*, --spring.jpa.properties.hibernate.connection.*, --spring.jpa.open-in-view, --app.auth.user-check-cache-ttl are allowed: " + arg);
+                "Only --spring.datasource.hikari.*, --spring.jpa.properties.hibernate.connection.*, --spring.jpa.open-in-view, " + EXPERIMENT_APP_KEYS + " are allowed: " + arg);
         String key = arg.substring(0, arg.indexOf('=')).toLowerCase();
         require(FORBIDDEN_KEYS.stream().noneMatch(key::contains), "Connection target/credentials cannot be overridden: " + arg);
         return arg;
@@ -479,6 +508,10 @@ public final class LoadTestDataTool {
         require("127.0.0.1".equals(props.getProperty("server.address")) && "18080".equals(props.getProperty("server.port")), "Unexpected HTTP bind");
         require("127.0.0.1".equals(props.getProperty("management.server.address")) && "18081".equals(props.getProperty("management.server.port")),
                 "Unexpected management bind; rerun prepare");
+        require("127.0.0.1".equals(props.getProperty("spring.data.redis.host")) && REDIS_PORT.equals(props.getProperty("spring.data.redis.port"))
+                && "likelion14:loadtest".equals(props.getProperty("app.cache.redis.key-prefix")), "Unexpected Redis target; rerun prepare");
+        if (EXPERIMENT_ARGS.stream().anyMatch(arg -> arg.equals("--app.cache.auth.mode=redis") || arg.equals("--app.cache.project.enabled=true")))
+            checkRedisContainer();
         try (var probe = new ServerSocket(18080, 1, InetAddress.getByName("127.0.0.1"))) { /* reject occupied port */ }
         try (var probe = new ServerSocket(18081, 1, InetAddress.getByName("127.0.0.1"))) { /* reject occupied port */ }
         List<Path> jars;

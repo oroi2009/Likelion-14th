@@ -17,7 +17,9 @@
 | [0008](0008-login-code-without-session.md) | 일회용 로그인 코드를 세션 대신 서버 메모리에 보관 | 채택 |
 | [0009](0009-monitoring-over-ssh.md) | 운영 지표를 SSH 터널로 연결한 로컬 모니터링 도구에서 수집 | 채택 |
 | [0010](0010-keep-default-autocommit.md) | DB 커넥션 auto-commit 기본값 유지 (트랜잭션 제어 왕복 최적화 미적용) | 채택 |
-| [0011](0011-cache-jwt-user-existence-check.md) | 인증 필터의 사용자 존재 확인을 60초 동안 앱 메모리에 기억 (요청당 커넥션 빌림 2→1) | 채택 |
+| [0011](0011-cache-jwt-user-existence-check.md) | 인증 필터의 사용자 존재 확인을 60초 동안 앱 메모리에 기억 (요청당 커넥션 빌림 2→1) | 대체됨 → 0012 |
+| [0012](0012-cache-auth-principal-in-redis.md) | 인증 정보(사용자 존재·회원 역할)를 Redis에 60초 동안 기억 (운영 Redis 미도입 동안 기본 `local`) | 채택 |
+| [0013](0013-cache-project-read-in-redis.md) | 프로젝트 목록·상세 데이터를 Redis에 cache-aside로 캐시 (운영 Redis 미도입 동안 기본 `false`) | 채택 |
 
 ## 작성 규칙
 

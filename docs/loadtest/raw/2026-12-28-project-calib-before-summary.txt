@@ -1,0 +1,13 @@
+label=calib started=2026-12-28T11:21:04+0900 commit=ea5dcf3 dirty_files=3
+app_args=--spring.jpa.hibernate.ddl-auto=validate 
+== ③ 열린 모델 (loadtest/k6/read-arrival.js, RATES=800,1200)
+run=.local/loadtest/runs/20261228-112104
+target served/s   p50   p95   p99 non200 | app_cpu mysql_cpu  act  pend(max)
+   800      771   44.9   436   724      0 |     82%       88%  8.7   100(190)
+  1200      867  193.5   473   879      0 |     56%      129% 10.0   190(190)
+borrows=96721 per_req=1.00 hold=10.69ms acquire=159.54ms (전체 96253요청)
+http_req_failed
+http_req_failed................: 0.00%  0 out of 96253
+http_reqs......................: 96253  632.867735/s
+dropped_iterations.............: 18896  124.242036/s
+vus_max........................: 1500   min=100        max=1500

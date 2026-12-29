@@ -1,0 +1,31 @@
+label=p1-local-off started=2026-12-29T14:51:01+0900 commit=54886e0 dirty_files=19
+app_args=--spring.jpa.hibernate.ddl-auto=validate --app.cache.auth.mode=local --app.cache.project.enabled=false 
+
+== ① SQL 종류 (API마다 순차 20회, 워밍업 3회 뒤)
+-- GET /projects : 요청당 횟수, 문장
+2.0	SET `autocommit` = ?
+1.0	COMMIT
+1.0	SELECT `p1_0` . `id` , `p1_0` . `name` , `p1_0` . `tagline` , `pi1_0` . `object_key` FROM `projects` `p1_0` LEFT JOIN `project_images` `pi1_0` ON `pi1
+1.0	SET SESSION TRANSACTION READ ONLY
+1.0	SET SESSION TRANSACTION READ WRITE
+-- GET /projects/1 : 요청당 횟수, 문장
+2.0	SET `autocommit` = ?
+1.0	COMMIT
+1.0	SELECT `p1_0` . `id` , `p1_0` . `created_at` , `p1_0` . `description` , `p1_0` . `name` , `p1_0` . `sort_order` , `p1_0` . `tagline` , `p1_0` . `updat
+1.0	SELECT `pi1_0` . `id` , `pi1_0` . `alt_text` , `pi1_0` . `created_at` , `pi1_0` . `object_key` , `pi1_0` . `project_id` , `pi1_0` . `sort_order` , `pi
+1.0	SET SESSION TRANSACTION READ ONLY
+1.0	SET SESSION TRANSACTION READ WRITE
+
+== ① DB 명령 수 (count-commands.sh, 20회)
+| API | 전체 | SELECT | SET | COMMIT | ROLLBACK |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| GET /api/projects | 6.2 | 1.1 | 4.0 | 1.0 | 0.0 |
+| GET /api/projects/1 | 7.2 | 2.0 | 4.0 | 1.0 | 0.0 |
+== ② 닫힌 모델 (5 VU, 1m)
+run=.local/loadtest/runs/20261229-145107
+http_req_failed
+http_req_failed...........................: 0.00%  0 out of 388
+http_reqs.................................: 388    6.354476/s
+서버 시간(접근 로그, ms) | API | 건수 | p50 | p95 | p99 | max
+| GET /projects | 159 | 19.2 | 32.0 | 48.6 | 48.6 |
+| GET /projects/{id} | 136 | 19.8 | 33.1 | 48.3 | 48.6 |

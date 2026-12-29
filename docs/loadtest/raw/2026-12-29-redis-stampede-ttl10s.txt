@@ -1,0 +1,13 @@
+label=stampede-ttl10s started=2026-12-29T15:21:35+0900 commit=54886e0 dirty_files=19
+app_args=--spring.jpa.hibernate.ddl-auto=validate --app.cache.auth.mode=local --app.cache.project.enabled=true --app.cache.project.ttl=10s 
+== ③ 열린 모델 (loadtest/k6/project-read.js, RATES=800)
+run=.local/loadtest/runs/20261229-152135
+target served/s   p50   p95   p99 non200 | app_cpu mysql_cpu  act  pend(max)
+   800      798    0.6     1     6      0 |     42%        2%  0.0     0(0)
+borrows=231 per_req=0.0051 hold=9.77ms acquire=1.43ms (전체 45242요청)
+auth_user_check_total: local:cache_hit=45150 local:db=92
+project_cache_total: detail:cache_hit=22417 detail:db=69 detail:miss=69 list:cache_hit=22686 list:db=70 list:miss=70
+http_req_failed
+http_req_failed...........................: 0.00% 0 out of 45242
+http_reqs.................................: 45242 497.182105/s
+vus_max...................................: 100   min=100        max=100

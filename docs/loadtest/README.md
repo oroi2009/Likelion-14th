@@ -20,6 +20,8 @@
 | [09](09-jwt-user-check-cache.md) | 인증 필터 사용자 존재 확인 캐시 (TTL 0초 vs 60초 교대, 풀 10, 초당 800→2,000건) | 요청당 커넥션 빌림 2.00→1.00, DB 명령 13→7. 처리 한계 1,020~1,190/s → 1,640~1,970/s(1.4~1.8배), 800/s p50 4.6→2.2ms, 실패 0. 실행 간 편차 큼 | 완료 → [ADR-0011](../adr/0011-cache-jwt-user-existence-check.md) 60초 채택 |
 | [10](10-received-messages-data-scale.md) | 데이터 증가에 따른 받은 메시지 조회 비용 (받은 수 400·1천·1만, 전체 10만, 5 VU) | 받은 1만 건에서 응답 8.96 MB, 서버 p50 165ms·p95 406ms, 실패 0. DB 쿼리는 15ms로 서버 시간의 약 90%가 SQL 바깥. 전체 10만 건은 영향 없음(받은 수가 비용을 정함). 대량 삽입 직후 통계가 낡아 인덱스를 안 쓴 현상 확인 | 완료 → [11](11-received-messages-phase-breakdown.md) |
 | [11](11-received-messages-phase-breakdown.md) | 받은 메시지 1만 건 조회의 시간·메모리 단계별 분해 (JFR, 400건 vs 1만 건) | 실험 10 가설 반박: 비용 대부분은 DB → 앱 행 전송(보통 요청 182ms 중 쿼리 왕복 62ms 이상)과 MySQL 드라이버 할당(요청당 64MB 중 78%, GC 2분 270회). JSON·DTO는 합 약 4ms. gzip으로는 서버 시간이 줄지 않고 읽는 범위를 줄여야 함 | 완료 (운영 미적용, [페이지네이션 학습 기록](../learning/pagination.md)) |
+| [12](12-project-read-baseline.md) | 프로젝트 목록·상세 조회 기준 측정 (Redis 캐시 전, 순차 / 5 VU / 열린 모델) | 요청당 SELECT 2·3개, DB 명령 7.2·8.2, 커넥션 빌림 1회. 5 VU 서버 p50 13~14ms·p99 48~54ms. 처리 한계 약 1,250/s, 병목은 커넥션 풀. 권한 확인(회원 조회)이 남아 프로젝트 데이터만 캐시하면 한계는 거의 안 오를 것으로 예측. 같은 날에도 맥 상태에 따라 결과가 크게 흔들림 | 완료 (#27 기준값) |
+| [13](13-redis-cache-comparison.md) | Redis 캐시 비교 측정 (`local-off` vs `local-redis` vs `redis-redis` 대칭 교대 2회 + 10초 TTL 동시 만료) | 적중 시 SQL·트랜잭션 0건, 5 VU p50 19~20→11~12ms. 정상 구간 `local-redis`는 3,184/s까지 p50 0.4ms·MySQL 1~2%(vs `local-off` 1,300~1,540/s 포화). 고부하 일시 정지 때 100ms timeout으로 차단기가 열려 10초간 DB 쇄도 확인(`redis-redis`는 커넥션 2회 빌림으로 더 크게 하락). 10초 TTL 800/s에서도 p99 6ms로 동시 만료 대응 불필요 확인 | 완료 (#27 비교) |
 
 ## 작성 규칙
 

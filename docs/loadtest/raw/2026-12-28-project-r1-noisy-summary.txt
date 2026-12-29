@@ -1,0 +1,48 @@
+label=baseline started=2026-12-28T00:54:28+0900 commit=ea5dcf3 dirty_files=3
+app_args=--spring.jpa.hibernate.ddl-auto=validate 
+
+== ① SQL 종류 (API마다 순차 20회, 워밍업 3회 뒤)
+-- GET /projects : 요청당 횟수, 문장
+2.0	SET `autocommit` = ?
+1.0	COMMIT
+1.0	SELECT `m1_0` . `id` , `m1_0` . `cohort` , `m1_0` . `created_at` , `m1_0` . `display_name` , `m1_0` . `part` , `m1_0` . `role` , `m1_0` . `updated_at`
+1.0	SELECT `p1_0` . `id` , `p1_0` . `name` , `p1_0` . `tagline` , `pi1_0` . `object_key` FROM `projects` `p1_0` LEFT JOIN `project_images` `pi1_0` ON `pi1
+1.0	SET SESSION TRANSACTION READ ONLY
+1.0	SET SESSION TRANSACTION READ WRITE
+-- GET /projects/1 : 요청당 횟수, 문장
+2.0	SET `autocommit` = ?
+1.0	COMMIT
+1.0	SELECT `m1_0` . `id` , `m1_0` . `cohort` , `m1_0` . `created_at` , `m1_0` . `display_name` , `m1_0` . `part` , `m1_0` . `role` , `m1_0` . `updated_at`
+1.0	SELECT `p1_0` . `id` , `p1_0` . `created_at` , `p1_0` . `description` , `p1_0` . `name` , `p1_0` . `sort_order` , `p1_0` . `tagline` , `p1_0` . `updat
+1.0	SELECT `pi1_0` . `id` , `pi1_0` . `alt_text` , `pi1_0` . `created_at` , `pi1_0` . `object_key` , `pi1_0` . `project_id` , `pi1_0` . `sort_order` , `pi
+1.0	SET SESSION TRANSACTION READ ONLY
+1.0	SET SESSION TRANSACTION READ WRITE
+
+== ① DB 명령 수 (count-commands.sh, 20회)
+| API | 전체 | SELECT | SET | COMMIT | ROLLBACK |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| GET /api/projects | 7.2 | 2.0 | 4.0 | 1.0 | 0.0 |
+| GET /api/projects/1 | 8.2 | 3.0 | 4.0 | 1.0 | 0.0 |
+== ② 닫힌 모델 (5 VU, 3m)
+run=.local/loadtest/runs/20261228-005433
+http_req_failed
+http_req_failed...........................: 0.00%  0 out of 968
+http_reqs.................................: 968    5.344282/s
+서버 시간(접근 로그, ms) | API | 건수 | p50 | p95 | p99 | max
+| GET /projects | 418 | 19.6 | 54.5 | 188.7 | 290.4 |
+| GET /projects/{id} | 457 | 22.0 | 69.0 | 197.4 | 300.5 |
+== ③ 열린 모델 (RATES=400,800,1200,1600,2000,2400)
+run=.local/loadtest/runs/20261228-005738
+target served/s   p50   p95   p99 non200 | app_cpu mysql_cpu  act  pend(max)
+   400      368    8.8   770  2160      0 |     41%       74%  7.0    66(190)
+   800      670  158.5   740  1605      0 |     42%      117%  9.5   127(190)
+  1200      983  161.1   474   843      0 |     51%      141% 10.0   190(190)
+  1600     1057  155.3   381   814      0 |     53%      119% 10.0   190(190)
+  2000      925  165.4   514   893      0 |     48%      127% 10.0   190(190)
+  2400      739  214.9   634  1111      0 |     48%      112% 10.0   190(190)
+borrows=292998 per_req=1.00 hold=10.93ms acquire=192.16ms (전체 291830요청)
+http_req_failed
+http_req_failed...........................: 0.00%  0 out of 291830
+http_reqs.................................: 291830 743.119353/s
+dropped_iterations........................: 201408 512.867706/s
+vus_max...................................: 1500   min=100         max=1500
